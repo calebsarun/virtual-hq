@@ -21,6 +21,11 @@ npm run dev        # http://localhost:3000
 
 Production build: `npm run build && npm start`.
 
+## Install as a desktop app
+
+- **Chrome / Edge:** open the site, then click the install icon at the right end of the address bar (or Settings → Install Virtual HQ inside the app).
+- **Safari (Mac):** File → Add to Dock.
+
 ## Controls
 
 | Key | Action |

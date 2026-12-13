@@ -144,6 +144,13 @@ await page.screenshot({ path: `${shots}/09-settings-simplified.png` });
 const health = await page.evaluate(() => fetch("/api/health").then((r) => r.json()));
 check("health API responds honestly", health.status === "ok" && health.services.ai === "not_configured");
 
+// Installable as a desktop app (Chrome's own installability check).
+const cdp = await page.context().newCDPSession(page);
+const inst = await cdp.send("Page.getInstallabilityErrors");
+// Playwright pages are incognito, which Chrome never installs from; any other error is real.
+const instErrors = inst.installabilityErrors.filter((e) => e.errorId !== "in-incognito");
+check("installable as an app", instErrors.length === 0, JSON.stringify(instErrors));
+
 const relevant = errors.filter((e) => !/pointer ?lock/i.test(e));
 check("no console errors", relevant.length === 0, relevant.slice(0, 3).join(" | "));
 

@@ -2,6 +2,7 @@
 
 import { useSettings, type GraphicsQuality, type Settings } from "@/state/settings-store";
 import { travelToSpawn } from "../actions";
+import { useInstallPrompt } from "../useInstallPrompt";
 import { Button, Drawer, Section } from "./PanelHost";
 
 function Slider({ label, k, min, max, step, format }: { label: string; k: keyof Settings; min: number; max: number; step: number; format?: (v: number) => string }) {
@@ -46,6 +47,25 @@ const QUALITIES: Array<{ id: GraphicsQuality; label: string; note: string }> = [
   { id: "performance", label: "Simplified", note: "For older computers" },
 ];
 
+function InstallSection() {
+  const { installed, canPrompt, install } = useInstallPrompt();
+  return (
+    <Section title="App">
+      {installed ? (
+        <p className="text-white/60">Running as an installed app.</p>
+      ) : canPrompt ? (
+        <Button primary onClick={install}>
+          Install Virtual HQ on this computer
+        </Button>
+      ) : (
+        <p className="text-xs leading-relaxed text-white/55">
+          To install: in Chrome or Edge, click the install icon at the right end of the address bar. In Safari on Mac, choose File → Add to Dock.
+        </p>
+      )}
+    </Section>
+  );
+}
+
 export function SettingsPanel() {
   const graphics = useSettings((s) => s.graphics);
   const set = useSettings((s) => s.set);
@@ -85,6 +105,7 @@ export function SettingsPanel() {
           <ColorField label="Skin" k="avatarSkin" />
         </div>
       </Section>
+      <InstallSection />
       <div className="flex flex-wrap gap-2">
         <Button onClick={travelToSpawn}>Return to lobby</Button>
         <Button onClick={reset}>Reset to defaults</Button>
