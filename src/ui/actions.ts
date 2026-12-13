@@ -24,32 +24,43 @@ export function openInteractable(id: string) {
   else s.openPanel({ type: "workstation", id });
 }
 
-/** Moves the player to stand at a workstation, facing it. */
-export function travelToWorkstation(id: string) {
+/** Walks the character to a workstation and has it face the desk. */
+export function travelToWorkstation(id: string, opts: { interact?: boolean } = {}) {
   const found = findWorkstation(WORLD.layout, id);
   if (!found) return;
   const a = approachPoint(found.dept, found.ws);
   const s = useWorld.getState();
-  s.requestTeleport(a.x, a.z, a.yaw);
   s.closePanel();
-  if (s.cameraMode === "bird") s.setCameraMode("third");
+  s.navigateTo(a.x, a.z, { yaw: a.yaw, interactId: opts.interact ? id : undefined });
 }
 
-/** Moves the player just inside a department's main door, facing into the room. */
+/**
+ * Clicking an object in the world: if the character is already standing at it, use it;
+ * otherwise walk over first and use it on arrival.
+ */
+export function walkToInteract(id: string) {
+  const s = useWorld.getState();
+  if (s.targetId === id) {
+    openInteractable(id);
+    return;
+  }
+  travelToWorkstation(id, { interact: true });
+}
+
+/** Walks the character just inside a department's main door, facing into the room. */
 export function travelToDepartment(id: string) {
   const dept = WORLD.layout.departments.find((d) => d.id === id);
   const door = WORLD.doors.find((d) => d.departmentId === id);
   if (!dept || !door) return;
   const n = sideNormal(door.side);
   const s = useWorld.getState();
-  s.requestTeleport(door.cx - n.x * 2.2, door.cz - n.z * 2.2, yawFacing(-n.x, -n.z));
   s.closePanel();
-  if (s.cameraMode === "bird") s.setCameraMode("third");
+  s.navigateTo(door.cx - n.x * 2.2, door.cz - n.z * 2.2, { yaw: yawFacing(-n.x, -n.z) });
 }
 
 export function travelToSpawn() {
   const { spawn } = WORLD.layout;
   const s = useWorld.getState();
-  s.requestTeleport(spawn.x, spawn.z, spawn.yaw);
   s.closePanel();
+  s.navigateTo(spawn.x, spawn.z, { yaw: spawn.yaw });
 }

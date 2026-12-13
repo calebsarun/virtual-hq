@@ -3,14 +3,18 @@
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useRef } from "react";
 import { input, installInput } from "@/lib/input";
-import { birdView, player } from "@/state/player";
+import { birdView } from "@/state/player";
 import { useSettings } from "@/state/settings-store";
 import { useWorld } from "@/state/world-store";
+import { openInteractable } from "@/ui/actions";
 import { Avatar } from "./Avatar";
 import { Building } from "./Building";
 import { PALETTE } from "./materials";
-import { PlayerController, canStandAt } from "./PlayerController";
+import { PlayerController, standPointFor } from "./PlayerController";
 import { Sky } from "./Sky";
+import { Effects, StudioEnvironment } from "./Effects";
+import { NavMarker } from "./NavMarker";
+import { Props } from "./Props";
 import { Workstations } from "./Workstations";
 
 const QUALITY = {
@@ -19,17 +23,17 @@ const QUALITY = {
   performance: { dpr: [1, 1] as [number, number], shadows: false, shadowMap: 512 },
 };
 
-/** Floor click in bird's-eye mode moves the character to that spot. */
+/** Clicking the floor (third person or map) walks the character there. */
 function TravelCatcher() {
   const onClick = useCallback((e: ThreeEvent<MouseEvent>) => {
     const s = useWorld.getState();
-    if (s.cameraMode !== "bird" || e.delta > 5) return;
-    const { x, z } = e.point;
-    if (!canStandAt(x, z)) {
-      s.showToast("Can't stand there");
+    if (s.cameraMode === "first" || e.delta > 5 || s.panel) return;
+    const p = standPointFor(e.point.x, e.point.z);
+    if (!p) {
+      s.showToast("Can't get there");
       return;
     }
-    s.requestTeleport(x, z, player.yaw);
+    s.navigateTo(p.x, p.z);
   }, []);
   // Invisible plane just above the floor so clicks between furniture register.
   return (
@@ -73,30 +77,46 @@ export function Scene() {
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
+    // Last pointer position, so drag-to-look works even where movementX is unreliable
+    // (some WebKit app wrappers report 0 for pointer events).
+    let last: { x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
+      last = { x: e.clientX, y: e.clientY };
       const s = useWorld.getState();
       if (s.panel) return;
-      if (s.cameraMode === "first" && e.button === 0) {
+      if (document.pointerLockElement && e.button === 0 && s.targetId) {
+        openInteractable(s.targetId);
+        return;
+      }
+      if (s.cameraMode === "first" && e.button === 0 && !s.pointerLockUnavailable && !document.pointerLockElement) {
         const canvas = el.querySelector("canvas");
-        // requestPointerLock returns a promise in modern browsers; ignore rejections (e.g. headless).
-        const p = canvas?.requestPointerLock?.() as unknown as Promise<void> | undefined;
-        p?.catch?.(() => {});
+        try {
+          const p = canvas?.requestPointerLock?.() as unknown as Promise<void> | undefined;
+          p?.catch?.(() => useWorld.getState().setPointerLockUnavailable());
+        } catch {
+          s.setPointerLockUnavailable();
+        }
       }
     };
     const onMove = (e: PointerEvent) => {
       const s = useWorld.getState();
       if (document.pointerLockElement) {
         input.addMouse(e.movementX, e.movementY);
-      } else if (e.buttons & 3) {
-        if (s.cameraMode === "bird") {
-          const k = birdView.height * 0.0016;
-          birdView.x -= e.movementX * k;
-          birdView.z -= e.movementY * k;
-        } else {
-          input.addMouse(e.movementX, e.movementY);
-        }
+        return;
+      }
+      const dx = last ? e.clientX - last.x : 0;
+      const dy = last ? e.clientY - last.y : 0;
+      last = { x: e.clientX, y: e.clientY };
+      if (!(e.buttons & 3) || s.panel) return;
+      if (s.cameraMode === "bird") {
+        const k = birdView.height * 0.0016;
+        birdView.x -= dx * k;
+        birdView.z -= dy * k;
+      } else {
+        input.addMouse(dx, dy);
       }
     };
+    const onLockError = () => useWorld.getState().setPointerLockUnavailable();
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       input.addWheel(e.deltaY);
@@ -108,7 +128,9 @@ export function Scene() {
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("contextmenu", noMenu);
     document.addEventListener("pointerlockchange", onLock);
+    document.addEventListener("pointerlockerror", onLockError);
     return () => {
+      document.removeEventListener("pointerlockerror", onLockError);
       el.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       el.removeEventListener("wheel", onWheel);
@@ -135,12 +157,16 @@ export function Scene() {
         <Sky />
         <Lights shadows={q.shadows} mapSize={q.shadowMap} />
         <Suspense fallback={null}>
+          {graphics !== "performance" && <StudioEnvironment />}
           <Building />
           <Workstations />
+          <Props />
         </Suspense>
+        <NavMarker />
         <Avatar />
         <TravelCatcher />
         <PlayerController />
+        <Effects quality={graphics} />
       </Canvas>
     </div>
   );

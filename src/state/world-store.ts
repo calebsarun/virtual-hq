@@ -27,6 +27,16 @@ export interface TeleportRequest {
   seq: number;
 }
 
+export interface NavGoal {
+  x: number;
+  z: number;
+  /** Direction to face on arrival (e.g. towards a workstation). */
+  yaw?: number;
+  /** Interaction to open on arrival. */
+  interactId?: string;
+  seq: number;
+}
+
 interface WorldStore {
   cameraMode: CameraMode;
   /** Department the player is currently standing in (null = corridor). */
@@ -37,7 +47,11 @@ interface WorldStore {
   hoverId: string | null;
   panel: Panel;
   pointerLocked: boolean;
+  /** True when this browser/app refused mouse capture; drag-to-look is used instead. */
+  pointerLockUnavailable: boolean;
   teleport: TeleportRequest | null;
+  /** Click-to-move destination; the player controller walks the character there. */
+  navGoal: NavGoal | null;
   /** Bumps whenever the user performs an interaction, to trigger the avatar's gesture. */
   interactSeq: number;
   toast: { text: string; seq: number } | null;
@@ -50,10 +64,15 @@ interface WorldStore {
   openPanel: (p: Panel) => void;
   closePanel: () => void;
   setPointerLocked: (v: boolean) => void;
+  setPointerLockUnavailable: () => void;
   requestTeleport: (x: number, z: number, yaw: number) => void;
+  navigateTo: (x: number, z: number, opts?: { yaw?: number; interactId?: string }) => void;
+  cancelNav: () => void;
   bumpInteract: () => void;
   showToast: (text: string) => void;
 }
+
+let navSeq = 0;
 
 export const useWorld = create<WorldStore>()((set, get) => ({
   cameraMode: "third",
@@ -62,7 +81,9 @@ export const useWorld = create<WorldStore>()((set, get) => ({
   hoverId: null,
   panel: null,
   pointerLocked: false,
+  pointerLockUnavailable: false,
   teleport: null,
+  navGoal: null,
   interactSeq: 0,
   toast: null,
 
@@ -78,7 +99,10 @@ export const useWorld = create<WorldStore>()((set, get) => ({
   openPanel: (panel) => set({ panel }),
   closePanel: () => set({ panel: null }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
+  setPointerLockUnavailable: () => set({ pointerLockUnavailable: true }),
   requestTeleport: (x, z, yaw) => set((s) => ({ teleport: { x, z, yaw, seq: (s.teleport?.seq ?? 0) + 1 } })),
+  navigateTo: (x, z, opts) => set({ navGoal: { x, z, ...opts, seq: ++navSeq } }),
+  cancelNav: () => set({ navGoal: null }),
   bumpInteract: () => set((s) => ({ interactSeq: s.interactSeq + 1 })),
   showToast: (text) => set((s) => ({ toast: { text, seq: (s.toast?.seq ?? 0) + 1 } })),
 }));

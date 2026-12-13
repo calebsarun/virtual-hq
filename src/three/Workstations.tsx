@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { WORLD, workstationWorld, type DepartmentDef, type WorkstationDef } from "@/domain/world";
 import { useSettings } from "@/state/settings-store";
 import { useWorld } from "@/state/world-store";
-import { openInteractable } from "@/ui/actions";
+import { walkToInteract } from "@/ui/actions";
 import { FONT_REGULAR, FONT_SEMIBOLD } from "./fonts";
 import { geometries, materials } from "./materials";
 
@@ -23,7 +23,7 @@ function useInteractHandlers(id: string) {
       e.stopPropagation();
       // Ignore clicks that were really camera drags, and clicks while mouse-look is captured.
       if (e.delta > 5 || document.pointerLockElement) return;
-      openInteractable(id);
+      walkToInteract(id);
     },
     [id],
   );

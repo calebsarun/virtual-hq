@@ -14,6 +14,12 @@ export const player = {
   /** Camera/look yaw. 0 = looking north (-Z). Positive turns left (counter-clockwise from above). */
   yaw: HQ_LAYOUT.spawn.yaw,
   pitch: -0.25,
+  /** Look targets; the rendered yaw/pitch ease towards these for fluid mouse look. */
+  yawTarget: HQ_LAYOUT.spawn.yaw,
+  pitchTarget: -0.25,
+  /** Horizontal velocity, m/s (eased for acceleration / deceleration). */
+  vx: 0,
+  vz: 0,
   /** Direction the avatar body faces (third person). */
   bodyYaw: HQ_LAYOUT.spawn.yaw,
   /** Horizontal speed this frame, m/s (drives walk/run animation). */

@@ -18,12 +18,19 @@ function isTyping(e: Event) {
 export function installInput() {
   if (installed || typeof window === "undefined") return () => {};
   installed = true;
+  // Keys the app handles are marked as handled (preventDefault). Besides stopping page
+  // scrolling, this stops macOS from playing the "unhandled key" beep in app wrappers.
+  // Shortcuts with ⌘ / Ctrl / Alt are left alone so ⌘R, ⌘Q etc. keep working.
+  const handled = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey && e.code !== "Tab" && e.code !== "Escape";
   const down = (e: KeyboardEvent) => {
     if (isTyping(e)) return;
     pressed.add(e.code);
-    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code)) e.preventDefault();
+    if (handled(e)) e.preventDefault();
   };
-  const up = (e: KeyboardEvent) => pressed.delete(e.code);
+  const up = (e: KeyboardEvent) => {
+    pressed.delete(e.code);
+    if (!isTyping(e) && handled(e)) e.preventDefault();
+  };
   const blur = () => pressed.clear();
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);

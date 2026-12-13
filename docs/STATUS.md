@@ -14,6 +14,11 @@ Last updated: end of Phase 1.
 - **Bird's-eye:** whole-building overview, department labels, WASD/drag pan, scroll zoom,
   click the floor to travel there.
 - **Camera switching** (1 / 2 / 3, V to cycle, M for map) with smooth transitions.
+- **Click-to-move:** click the floor (third person or map) or any desk/console; the character plans a
+  route around walls and furniture (A* on a navigation grid with path smoothing), walks or jogs there,
+  stops at the desk facing it and opens it. Keyboard input always overrides.
+- **Graphics:** ambient occlusion, bloom, local image-based reflections, SMAA, vignette, open dusk sky,
+  planters. Simplified mode turns effects off.
 - **Collision** with walls, glass partitions, consoles and desks.
 - **Interaction:** proximity + facing targeting, floor ring and label indicator, `E` prompt;
   mouse click on objects. Opens Workstation, Department or Command Center panels.

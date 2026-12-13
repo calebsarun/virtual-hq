@@ -12,6 +12,23 @@ Each phase ends with working, tested software.
 | 6. Advanced simulation | Agent avatars & animations, cinematic camera, building editor (add rooms/floors, move workstations), more departments | Planned |
 | 7. Production readiness | Roles & permissions, audit log, rate limits, monitoring, backups, deployment, CI | Planned |
 
+## Immersive world upgrade (Mantis's spec, 13 Dec)
+
+Folded into the phases above, in the order Mantis set:
+
+1. Rendering quality: ambient occlusion, bloom, reflections, anti-aliasing, open sky, planters — **done**
+2. Reliable first/third-person movement: acceleration, fluid look, head bob, turn lean, over-the-shoulder camera, drag-to-look fallback where mouse capture is unavailable — **done**
+3. Click-to-move: A* pathfinding around walls and furniture, walk (jog for long routes), stop at the desk, open it on arrival; directory "Go" walks instead of teleporting — **done**
+4. Agents as persistent characters with identities and role-specific animations — Phase 3 (needs the agent records from the database)
+5. Individual agent behaviours driven by their real task state (working at desk, walking to a meeting, waiting for approval) — Phase 3–4
+6. Contextual agent interactions (profile, assignments, chat) — Phase 3
+7. CEO command and delegation (direct, point-and-command, global command bar) — Phase 3 + 5
+8. Agent movement tied to real assignments — Phase 4
+9. Departments connected through shared workflows (Marketing ↔ Content ↔ Recruiting ↔ Operations) — Phase 4
+10. Live company status (active agents, tasks, approvals, bottlenecks) from real data — Phase 4–5
+
+Rule kept throughout: agents only move or change status because a real task changed. No simulated activity.
+
 ## Phase 2 plan (next)
 
 1. Postgres schema + migrations (organizations, businesses, departments, workstations, users, roles).

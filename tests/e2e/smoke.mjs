@@ -35,6 +35,14 @@ const holdUntil = async (key, fn, arg, timeout = 20000) => {
 };
 const teleport = (x, z, yaw = 0) => page.evaluate(([x, z, yaw]) => window.__VHQ__.world.getState().requestTeleport(x, z, yaw), [x, z, yaw]);
 
+// Software WebGL is slow; run the mechanics checks in Simplified graphics and take
+// the full-quality screenshots at the end.
+await page.addInitScript(() => {
+  if (!sessionStorage.getItem("vhq.e2e")) {
+    sessionStorage.setItem("vhq.e2e", "1");
+    localStorage.setItem("vhq.settings.v1", JSON.stringify({ state: { graphics: "performance" }, version: 0 }));
+  }
+});
 await page.goto(base, { waitUntil: "load" });
 await page.waitForSelector("canvas", { timeout: 30000 });
 await page.waitForFunction(() => !!window.__VHQ__);
@@ -109,12 +117,19 @@ await page.waitForTimeout(1800);
 check("3 switches to bird's-eye", (await S()).mode === "bird");
 await page.screenshot({ path: `${shots}/05-birds-eye.png` });
 
-// Click-to-travel: click the centre of the screen (the corridor, centre of the building).
+// Click-to-move: click the centre of the map; the character walks there (no teleport).
 const before = await P();
 await page.mouse.click(720, 450);
-await page.waitForTimeout(500);
+await page.waitForTimeout(300);
+const navStarted = await page.evaluate(() => !!window.__VHQ__.world.getState().navGoal);
+check("clicking the map starts a walk", navStarted);
+await page.waitForTimeout(1500);
+const mid = await P();
+check("character is walking (not teleported)", mid.speed > 0.5 && Math.hypot(mid.x - before.x, mid.z - before.z) < 25, `speed=${mid.speed.toFixed(2)}`);
+await page.waitForFunction(() => window.__VHQ__.world.getState().navGoal === null, null, { timeout: 120000 }).catch(() => {});
 const after = await P();
-check("clicking the map moves the character", Math.hypot(after.x - before.x, after.z - before.z) > 0.5 || (await S()).panel !== null, `${before.x.toFixed(1)},${before.z.toFixed(1)} -> ${after.x.toFixed(1)},${after.z.toFixed(1)}`);
+check("character arrives at the clicked spot", Math.hypot(after.x - 0, after.z - -3) < 1.5, `${after.x.toFixed(1)},${after.z.toFixed(1)}`);
+await page.screenshot({ path: `${shots}/05b-birds-eye-after-walk.png` });
 await page.keyboard.press("Escape");
 
 // 2D directory travel (works without using the 3D world).
@@ -123,7 +138,10 @@ await page.keyboard.press("j");
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${shots}/06-directory.png` });
 await page.getByRole("button", { name: "Scriptwriter" }).click();
-await page.waitForTimeout(1500);
+await page.waitForTimeout(1000);
+const walking = await P();
+check("directory 'go' walks there", walking.speed > 0.5, `speed=${walking.speed.toFixed(2)}`);
+await page.waitForFunction(() => window.__VHQ__.world.getState().targetId === "content.scriptwriter" && window.__VHQ__.player.speed < 0.05, null, { timeout: 120000 }).catch(() => {});
 s = await S();
 check("directory travels to a workstation", s.dept === "content-studio" && s.target === "content.scriptwriter", JSON.stringify(s));
 await page.screenshot({ path: `${shots}/07-third-person-desk.png` });
@@ -133,13 +151,30 @@ check("E opens the workstation panel", (await S()).panel?.type === "workstation"
 await page.screenshot({ path: `${shots}/08-workstation-panel.png` });
 await page.keyboard.press("Escape");
 
-// Settings panel and graphics switch.
+// Clicking an object walks over and opens it on arrival.
+await page.evaluate(() => window.__VHQ__.walkToInteract("content.analytics"));
+await page.waitForFunction(() => window.__VHQ__.world.getState().panel?.type === "workstation", null, { timeout: 60000 }).catch(() => {});
+s = await S();
+check("clicking a desk walks there and opens it", s.panel?.type === "workstation" && s.panel.id === "content.analytics" && s.target === null, JSON.stringify(s.panel));
+await page.screenshot({ path: `${shots}/08b-walked-to-desk.png` });
+await page.keyboard.press("Escape");
+
+// Settings panel and graphics quality.
 await page.getByRole("button", { name: "Settings" }).first().click();
 await page.waitForTimeout(300);
-await page.getByRole("button", { name: /Simplified/ }).click();
-await page.waitForTimeout(2500);
-check("simplified graphics mode renders", await page.isVisible("canvas"));
-await page.screenshot({ path: `${shots}/09-settings-simplified.png` });
+await page.getByRole("button", { name: /Balanced/ }).click();
+await page.keyboard.press("Escape");
+await teleport(0, -0.5, 0);
+await page.waitForTimeout(6000);
+check("balanced graphics mode renders", await page.isVisible("canvas"));
+await page.screenshot({ path: `${shots}/10-balanced-spawn.png` });
+await teleport(-25.5, -1, 0);
+await page.waitForTimeout(4000);
+await page.screenshot({ path: `${shots}/11-balanced-content-studio.png` });
+await page.keyboard.press("1");
+await teleport(0, -6, 0);
+await page.waitForTimeout(4000);
+await page.screenshot({ path: `${shots}/12-balanced-first-person-command.png` });
 
 const health = await page.evaluate(() => fetch("/api/health").then((r) => r.json()));
 check("health API responds honestly", health.status === "ok" && health.services.ai === "not_configured");

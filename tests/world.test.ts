@@ -138,3 +138,46 @@ describe("interaction", () => {
     expect(pickInteractable(WORLD.interactables, HQ_LAYOUT.spawn, { x: 1, z: 0 })).toBeNull();
   });
 });
+
+import { buildNavGrid, findPath, lineOfSight, pathLength } from "@/domain/world";
+
+describe("navigation", () => {
+  const grid = buildNavGrid(HQ_LAYOUT.bounds, WORLD.colliders, R);
+
+  it("finds a path from the corridor to every workstation without crossing walls", () => {
+    for (const d of HQ_LAYOUT.departments) {
+      for (const ws of d.workstations) {
+        const goal = approachPoint(d, ws);
+        const path = findPath(grid, HQ_LAYOUT.spawn, goal);
+        expect(path, ws.id).not.toBeNull();
+        // Every leg is a clear straight line.
+        let prev = { x: HQ_LAYOUT.spawn.x, z: HQ_LAYOUT.spawn.z };
+        for (const p of path!) {
+          expect(lineOfSight(grid, prev, p), `${ws.id} leg`).toBe(true);
+          prev = p;
+        }
+        const last = path![path!.length - 1];
+        expect(Math.hypot(last.x - goal.x, last.z - goal.z)).toBeLessThan(0.5);
+      }
+    }
+  });
+
+  it("routes through the door rather than through the glass", () => {
+    // From the corridor in front of the Content Studio's glass to inside the studio.
+    const from = { x: -32, z: -2 };
+    const to = { x: -32, z: -8 };
+    const path = findPath(grid, from, to)!;
+    expect(path.length).toBeGreaterThan(1);
+    // The door is at x = -25.5; the detour must be much longer than the straight 6 m.
+    expect(pathLength(from, path)).toBeGreaterThan(12);
+  });
+
+  it("walks straight when nothing is in the way", () => {
+    const path = findPath(grid, { x: -10, z: 0 }, { x: 10, z: 0 })!;
+    expect(path.length).toBe(1);
+  });
+
+  it("returns null for points outside the building", () => {
+    expect(findPath(grid, HQ_LAYOUT.spawn, { x: 0, z: -60 })).toBeNull();
+  });
+});

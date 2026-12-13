@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { player } from "@/state/player";
 import { useWorld } from "@/state/world-store";
+import { walkToInteract } from "./actions";
 import { BottomBar } from "./BottomBar";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 import { PanelHost } from "./panels/PanelHost";
@@ -24,6 +25,7 @@ function Crosshair() {
   const target = useWorld((s) => s.targetId);
   const locked = useWorld((s) => s.pointerLocked);
   const panel = useWorld((s) => s.panel);
+  const noLock = useWorld((s) => s.pointerLockUnavailable);
   if (mode !== "first" || panel) return null;
   return (
     <>
@@ -32,7 +34,7 @@ function Crosshair() {
       </div>
       {!locked && (
         <div className="pointer-events-none absolute left-1/2 top-[58%] -translate-x-1/2 rounded-full px-4 py-1.5 text-xs text-white/70 glass">
-          Click to look around · Esc to release the mouse
+          {noLock ? "Hold the mouse button and drag to look around" : "Click to look around · Esc to release the mouse"}
         </div>
       )}
     </>
@@ -44,7 +46,7 @@ export function HeadquartersApp() {
 
   // Read-only debug handle used by the automated browser tests.
   useEffect(() => {
-    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld };
+    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld, walkToInteract };
   }, []);
 
   return (

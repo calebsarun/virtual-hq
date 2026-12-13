@@ -33,8 +33,8 @@ function InteractionPrompt() {
 }
 
 function hint(mode: string) {
-  if (mode === "first") return "WASD move · Shift sprint · Space jump · E interact";
-  if (mode === "third") return "WASD move · Drag to orbit · Scroll to zoom · E interact";
+  if (mode === "first") return "WASD move · Click then move mouse to look · E interact";
+  if (mode === "third") return "WASD move · Drag to look · Click to walk · Scroll to zoom";
   return "WASD or drag to pan · Scroll to zoom · Click the floor to travel";
 }
 

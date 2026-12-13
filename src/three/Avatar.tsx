@@ -44,6 +44,8 @@ export function Avatar() {
   const amp = useRef(0);
   const gesture = useRef(0);
   const lastInteract = useRef(useWorld.getState().interactSeq);
+  const lastYaw = useRef(player.bodyYaw);
+  const lean = useRef(0);
 
   useFrame((state, dt) => {
     const g = root.current;
@@ -72,9 +74,17 @@ export function Avatar() {
     // Right arm swings while moving and raises forward for the interaction gesture.
     const wave = Math.sin(Math.min(gesture.current, 1) * Math.PI);
     if (rArm.current) rArm.current.rotation.x = s * amp.current * 0.9 - Math.sin(t * 1.8) * 0.03 + wave * 1.25;
+    // Lean into turns, proportional to turn rate and speed.
+    let turn = player.bodyYaw - lastYaw.current;
+    while (turn > Math.PI) turn -= Math.PI * 2;
+    while (turn < -Math.PI) turn += Math.PI * 2;
+    lastYaw.current = player.bodyYaw;
+    const turnRate = dt > 0 ? turn / dt : 0;
+    lean.current = THREE.MathUtils.damp(lean.current, THREE.MathUtils.clamp(-turnRate * player.speed * 0.012, -0.18, 0.18), 8, dt);
     if (torso.current) {
       torso.current.position.y = Math.abs(s) * amp.current * 0.05 + Math.sin(t * 2) * 0.006;
-      torso.current.rotation.x = running ? 0.12 : amp.current * 0.08;
+      torso.current.rotation.x = THREE.MathUtils.damp(torso.current.rotation.x, running ? 0.14 : amp.current * 0.08, 6, dt);
+      torso.current.rotation.z = lean.current;
     }
     if (marker.current) {
       marker.current.visible = useWorld.getState().cameraMode === "bird";
