@@ -10,6 +10,7 @@ import { Avatar } from "./Avatar";
 import { Building } from "./Building";
 import { PALETTE } from "./materials";
 import { PlayerController, canStandAt } from "./PlayerController";
+import { Sky } from "./Sky";
 import { Workstations } from "./Workstations";
 
 const QUALITY = {
@@ -122,7 +123,7 @@ export function Scene() {
         key={graphics}
         shadows={q.shadows ? "soft" : false}
         dpr={q.dpr}
-        camera={{ fov: useSettings.getState().fov, near: 0.05, far: 400, position: [0, 6, 10] }}
+        camera={{ fov: useSettings.getState().fov, near: 0.05, far: 700, position: [0, 6, 10] }}
         gl={{ antialias: graphics !== "performance", powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.toneMappingExposure = 1.25;
@@ -131,6 +132,7 @@ export function Scene() {
       >
         <color attach="background" args={[PALETTE.background]} />
         <fog attach="fog" args={[PALETTE.background, 40, 190]} />
+        <Sky />
         <Lights shadows={q.shadows} mapSize={q.shadowMap} />
         <Suspense fallback={null}>
           <Building />

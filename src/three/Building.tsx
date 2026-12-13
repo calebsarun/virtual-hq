@@ -117,10 +117,6 @@ function RoomFloor({ dept }: { dept: DepartmentDef }) {
       <mesh geometry={geometries.box} material={accent} position={[0, 0.008, d / 2 - inset]} scale={[w - inset * 2, 0.004, t]} />
       <mesh geometry={geometries.box} material={accent} position={[-w / 2 + inset, 0.008, 0]} scale={[t, 0.004, d - inset * 2]} />
       <mesh geometry={geometries.box} material={accent} position={[w / 2 - inset, 0.008, 0]} scale={[t, 0.004, d - inset * 2]} />
-      {/* Suspended linear light fixtures */}
-      {[-d / 4, d / 4].map((z) => (
-        <mesh key={z} geometry={geometries.box} material={materials.lightBar} position={[0, layout.wallHeight - 0.35, z]} scale={[w * 0.6, 0.05, 0.12]} />
-      ))}
     </group>
   );
 }
@@ -165,11 +161,10 @@ export function Building() {
         name="floor"
         userData={{ floor: true }}
       />
-      {/* Corridor gold inlays and overhead light line */}
+      {/* Corridor gold inlays */}
       {[-3.4, 3.4].map((z) => (
         <mesh key={z} geometry={geometries.box} material={materials.goldTrim} position={[0, 0.006, z]} scale={[b.maxX - b.minX - 4, 0.004, 0.03]} />
       ))}
-      <mesh geometry={geometries.box} material={materials.lightBar} position={[0, layout.wallHeight - 0.2, 0]} scale={[b.maxX - b.minX - 6, 0.04, 0.1]} />
 
       {WORLD.walls.map((w) => (
         <Wall key={w.id} w={w} />
