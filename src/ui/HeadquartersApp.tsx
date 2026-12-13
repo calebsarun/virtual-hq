@@ -1,0 +1,61 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect } from "react";
+import { player } from "@/state/player";
+import { useWorld } from "@/state/world-store";
+import { BottomBar } from "./BottomBar";
+import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
+import { PanelHost } from "./panels/PanelHost";
+import { SideNav } from "./SideNav";
+import { Toast } from "./Toast";
+import { TopBar } from "./TopBar";
+
+// The 3D scene is client-only (WebGL); the 2D interface renders immediately.
+const Scene = dynamic(() => import("@/three/Scene").then((m) => m.Scene), {
+  ssr: false,
+  loading: () => (
+    <div className="absolute inset-0 grid place-items-center text-sm tracking-[0.3em] text-white/40">LOADING HEADQUARTERS</div>
+  ),
+});
+
+function Crosshair() {
+  const mode = useWorld((s) => s.cameraMode);
+  const target = useWorld((s) => s.targetId);
+  const locked = useWorld((s) => s.pointerLocked);
+  const panel = useWorld((s) => s.panel);
+  if (mode !== "first" || panel) return null;
+  return (
+    <>
+      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        <div className={`h-1.5 w-1.5 rounded-full transition-all ${target ? "scale-150 bg-gold" : "bg-white/70"}`} />
+      </div>
+      {!locked && (
+        <div className="pointer-events-none absolute left-1/2 top-[58%] -translate-x-1/2 rounded-full px-4 py-1.5 text-xs text-white/70 glass">
+          Click to look around · Esc to release the mouse
+        </div>
+      )}
+    </>
+  );
+}
+
+export function HeadquartersApp() {
+  useKeyboardShortcuts();
+
+  // Read-only debug handle used by the automated browser tests.
+  useEffect(() => {
+    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld };
+  }, []);
+
+  return (
+    <main className="relative h-dvh w-screen select-none overflow-hidden">
+      <Scene />
+      <Crosshair />
+      <TopBar />
+      <SideNav />
+      <BottomBar />
+      <Toast />
+      <PanelHost />
+    </main>
+  );
+}

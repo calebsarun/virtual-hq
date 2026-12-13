@@ -1,0 +1,74 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { WORLD } from "@/domain/world";
+import { useWorld } from "@/state/world-store";
+import { travelToDepartment, travelToWorkstation } from "../actions";
+import { Badge, Button, Drawer, NotYet, Row, Section } from "./PanelHost";
+
+type Health = { status: string; services: Record<string, string> };
+
+const SERVICE_LABEL: Record<string, string> = {
+  web: "Web server",
+  database: "Database",
+  ai: "AI model providers",
+  integrations: "Integrations",
+};
+
+export function CommandCenterPanel() {
+  const openPanel = useWorld((s) => s.openPanel);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setHealth)
+      .catch(() => setFailed(true));
+  }, []);
+
+  const depts = WORLD.layout.departments;
+  return (
+    <Drawer eyebrow="EXECUTIVE COMMAND CENTER" title="Headquarters overview" wide>
+      <Section title="Central AI orchestrator">
+        <NotYet>
+          Not connected yet. The orchestrator that takes objectives like &ldquo;make 30 short videos this week&rdquo; and delegates them to agents
+          is built in Phase 5, after the agents (Phase 3) and workflows (Phase 4) it depends on.
+        </NotYet>
+      </Section>
+
+      <Section title="System status">
+        {failed && <p className="text-red-300">Could not reach the server.</p>}
+        {!health && !failed && <p className="text-white/45">Checking…</p>}
+        {health &&
+          Object.entries(health.services).map(([k, v]) => (
+            <Row key={k} k={SERVICE_LABEL[k] ?? k} v={v === "ok" || v === "configured" ? <Badge tone="green">{v === "ok" ? "Online" : "Configured"}</Badge> : <Badge tone="muted">Not connected</Badge>} />
+          ))}
+      </Section>
+
+      <Section title={`Departments (${depts.length})`}>
+        <ul className="divide-y divide-white/5">
+          {depts.map((d) => (
+            <li key={d.id} className="flex items-center justify-between gap-3 py-2">
+              <button type="button" className="flex items-center gap-2.5 text-left hover:text-gold" onClick={() => openPanel({ type: "department", id: d.id })}>
+                <span className="h-2 w-2 rounded-full" style={{ background: d.accent }} />
+                <span>
+                  <span className="block font-medium">{d.name}</span>
+                  <span className="block text-xs text-white/45">
+                    {d.workstations.filter((w) => w.kind === "desk").length} workstations · 0 agents
+                  </span>
+                </span>
+              </button>
+              <span className="flex shrink-0 items-center gap-3">
+                {d.status === "planned" ? <Badge tone="muted">Planned</Badge> : <Badge tone="gold">Active space</Badge>}
+                <button type="button" className="text-xs text-white/50 hover:text-gold" onClick={() => travelToDepartment(d.id)}>
+                  Go →
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Button onClick={() => travelToWorkstation("executive.command-console")}>Walk to the main console</Button>
+    </Drawer>
+  );
+}
