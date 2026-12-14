@@ -4,8 +4,8 @@ import { useMemo } from "react";
 import * as THREE from "three";
 
 /**
- * Open sky above the headquarters (there is no ceiling): a dusk gradient dome,
- * deep blue overhead fading to a warm horizon. Unaffected by fog.
+ * Open sky above the headquarters (there is no ceiling): a golden-hour gradient dome,
+ * soft blue overhead fading to a warm horizon. Unaffected by fog.
  */
 export function Sky() {
   const material = useMemo(
@@ -15,9 +15,9 @@ export function Sky() {
         depthWrite: false,
         fog: false,
         uniforms: {
-          top: { value: new THREE.Color("#16223a") },
-          mid: { value: new THREE.Color("#2c3a55") },
-          horizon: { value: new THREE.Color("#6a5540") },
+          top: { value: new THREE.Color("#2c4a73") },
+          mid: { value: new THREE.Color("#7f97b3") },
+          horizon: { value: new THREE.Color("#e2b07a") },
         },
         vertexShader: /* glsl */ `
           varying vec3 vDir;

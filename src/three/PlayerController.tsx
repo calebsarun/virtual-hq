@@ -18,6 +18,7 @@ import {
 } from "@/domain/world";
 import { input } from "@/lib/input";
 import { navGrid, route } from "@/state/nav";
+import { pickPerson, personTarget } from "@/state/workforce";
 import { EYE_HEIGHT, PLAYER_RADIUS, birdView, player } from "@/state/player";
 import { useSettings } from "@/state/settings-store";
 import { useWorld, type CameraMode } from "@/state/world-store";
@@ -421,11 +422,12 @@ export function PlayerController() {
     let targetId: string | null = null;
     if (mode !== "bird" && !uiOpen) {
       const fy = mode === "first" ? player.yaw : player.bodyYaw;
-      targetId =
-        pickInteractable(WORLD.interactables, player, {
-          x: -Math.sin(fy),
-          z: -Math.cos(fy),
-        })?.id ?? null;
+      const facing = { x: -Math.sin(fy), z: -Math.cos(fy) };
+      targetId = pickInteractable(WORLD.interactables, player, facing)?.id ?? null;
+      if (!targetId) {
+        const k = pickPerson(player, facing);
+        if (k) targetId = personTarget(k);
+      }
     }
     if (targetId !== world.targetId) world.setTarget(targetId);
   });

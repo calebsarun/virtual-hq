@@ -7,7 +7,8 @@ import { CommandCenterPanel } from "./CommandCenterPanel";
 import { ControlsPanel } from "./ControlsPanel";
 import { DepartmentPanel } from "./DepartmentPanel";
 import { DirectoryPanel } from "./DirectoryPanel";
-import { FiberPanel, FiberPersonPanel } from "./FiberPanel";
+import { FiberPanel } from "./FiberPanel";
+import { PersonPanel } from "./PersonPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { WorkstationPanel } from "./WorkstationPanel";
 
@@ -97,7 +98,7 @@ export function PanelHost() {
       return <ControlsPanel />;
     case "fiber":
       return <FiberPanel dataRef={panel.ref} wsId={panel.wsId} />;
-    case "fiber-person":
-      return <FiberPersonPanel id={panel.id} />;
+    case "person":
+      return <PersonPanel personKey={panel.key} />;
   }
 }

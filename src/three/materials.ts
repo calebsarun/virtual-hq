@@ -18,11 +18,11 @@ export const PALETTE = {
 };
 
 export const materials = {
-  floor: new THREE.MeshStandardMaterial({ color: PALETTE.floor, roughness: 0.32, metalness: 0.35 }),
-  ground: new THREE.MeshStandardMaterial({ color: "#121214", roughness: 0.95, metalness: 0 }),
-  concrete: new THREE.MeshStandardMaterial({ color: "#3a3b3f", roughness: 0.55, metalness: 0.1 }),
-  roomFloor: new THREE.MeshStandardMaterial({ color: PALETTE.roomFloor, roughness: 0.85, metalness: 0.05 }),
-  solidWall: new THREE.MeshStandardMaterial({ color: PALETTE.graphite, roughness: 0.7, metalness: 0.15 }),
+  floor: new THREE.MeshStandardMaterial({ color: "#3a3531", roughness: 0.4, metalness: 0.15 }) /* warm stone */,
+  ground: new THREE.MeshStandardMaterial({ color: "#2f4a2b", roughness: 0.95, metalness: 0 }) /* lawn */,
+  concrete: new THREE.MeshStandardMaterial({ color: "#4d4a45", roughness: 0.5, metalness: 0.1 }) /* polished concrete */,
+  roomFloor: new THREE.MeshStandardMaterial({ color: "#5a4230", roughness: 0.6, metalness: 0.02 }) /* oak */,
+  solidWall: new THREE.MeshStandardMaterial({ color: "#5c564d", roughness: 0.75, metalness: 0.05 }) /* limestone */,
   exteriorWall: new THREE.MeshStandardMaterial({ color: "#1c1c20", roughness: 0.9, metalness: 0.05 }),
   glass: new THREE.MeshStandardMaterial({
     color: "#9fb2c0",
@@ -36,7 +36,7 @@ export const materials = {
   frame: new THREE.MeshStandardMaterial({ color: "#2b2c31", roughness: 0.35, metalness: 0.8 }),
   goldTrim: new THREE.MeshStandardMaterial({ color: PALETTE.gold, emissive: PALETTE.gold, emissiveIntensity: 0.9, roughness: 0.4, metalness: 0.6 }),
   lightBar: new THREE.MeshStandardMaterial({ color: "#fff6e6", emissive: "#ffe9c4", emissiveIntensity: 2.2 }),
-  deskTop: new THREE.MeshStandardMaterial({ color: "#2a2a2f", roughness: 0.25, metalness: 0.5 }),
+  deskTop: new THREE.MeshStandardMaterial({ color: "#7a5636", roughness: 0.5, metalness: 0.02 }) /* oak */,
   deskLeg: new THREE.MeshStandardMaterial({ color: "#3d3e44", roughness: 0.3, metalness: 0.9 }),
   chair: new THREE.MeshStandardMaterial({ color: "#232328", roughness: 0.8, metalness: 0.1 }),
   monitorBody: new THREE.MeshStandardMaterial({ color: "#0c0c0e", roughness: 0.4, metalness: 0.6 }),

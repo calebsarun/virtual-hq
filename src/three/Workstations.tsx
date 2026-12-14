@@ -49,7 +49,7 @@ function Desk({ ws }: { ws: WorkstationDef }) {
   const seat = useRecruiterSeat(ws);
   const title = seat ? seat.value : ws.label;
   const sub = seat ? seat.caption : "NO AGENT ASSIGNED";
-  const lamp = seat && seat.value !== "No recruiter" && seat.value !== "—" ? seatedLamp : unassignedLamp;
+  const lamp = seat && !["No recruiter", "Open desk", "—"].includes(seat.value) ? seatedLamp : unassignedLamp;
   return (
     <group>
       {/* Desk top and legs */}

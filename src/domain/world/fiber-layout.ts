@@ -35,7 +35,8 @@ export const FIBER_STAGES = [
 ] as const;
 
 const PI = Math.PI;
-const ACCENT = "#5fb3c9"; // fibre-optic cyan
+export const FIBER_ACCENT = "#3f9a6a"; // deep forest green
+const ACCENT = FIBER_ACCENT;
 
 function data(id: string, label: string, role: string, dataRef: string, x: number, z: number, rotation = 0): WorkstationDef {
   return { id, label, role, kind: "data-console", dataRef, x, z, rotation };
@@ -83,7 +84,7 @@ const lobby: DepartmentDef = {
   workstations: [data("fiber.overview", "Business Overview", "Head counts, sales and calls at a glance", "fiber:overview", 0.5, -2.6)],
 };
 
-const SALES = { minX: 54, maxX: 72, minZ: 5, maxZ: 18.5 };
+const SALES = { minX: 54, maxX: 72, minZ: 5, maxZ: 11 };
 const sales: DepartmentDef = {
   id: "fiber-sales",
   name: "Sales Floor",
@@ -97,8 +98,8 @@ const sales: DepartmentDef = {
   rect: SALES,
   doors: [],
   workstations: [
-    data("fiber.sales", "Sales Board", "Deals, installs, clawbacks and cancels", "fiber:sales", -3.5, 2.5, PI),
-    data("fiber.leaderboard", "Top Reps", "Best reps this month", "fiber:leaderboard", 3.5, 2.5, PI),
+    data("fiber.sales", "Sales Board", "Deals, installs, clawbacks and cancels", "fiber:sales", -3.5, 1, PI),
+    data("fiber.leaderboard", "Top Reps", "Best reps this month", "fiber:leaderboard", 3.5, 1, PI),
   ],
 };
 
@@ -122,6 +123,47 @@ const recruiters: DepartmentDef = {
       return { id: `fiber.recruiter.${rank}`, label: `Recruiter desk ${rank + 1}`, role: "A recruiter and their downline", kind: "desk" as const, dataRef: `fiber:recruiter:${rank}`, x, z, rotation: 0 };
     }),
   ),
+};
+
+/** Glass office for the business's leaders (the feed's `leaders`: owners and managers). */
+export const LEADER_DESK_X = [-6, -2, 2, 6];
+const leadership: DepartmentDef = {
+  id: "fiber-leadership",
+  name: "Leadership Office",
+  shortName: "Leadership",
+  status: "operational",
+  businessId: "fiber",
+  buildingId: "fiber",
+  description: "The owners and managers at the top of the fiber organisation, as listed in the dashboard.",
+  accent: ACCENT,
+  rect: { minX: 54, maxX: 72, minZ: 12.5, maxZ: 18.5 },
+  doors: [{ side: "north", offset: 0, width: 2.4 }],
+  workstations: LEADER_DESK_X.map((x, i) => ({
+    id: `fiber.leader.${i}`,
+    label: `Leader desk ${i + 1}`,
+    role: "An owner or manager of the fiber business",
+    kind: "desk" as const,
+    dataRef: `fiber:leader:${i}`,
+    x,
+    z: 1.2,
+    rotation: 0,
+  })),
+};
+
+/** Where people who are inactive or were not a fit stand, so everyone in the data is somewhere. */
+const bench: DepartmentDef = {
+  id: "fiber-bench",
+  name: "Inactive & Not a Fit",
+  shortName: "Bench",
+  status: "operational",
+  businessId: "fiber",
+  buildingId: "fiber",
+  walls: false,
+  description: "People the dashboard marks inactive or not a fit. They stay visible so the whole roster is accounted for.",
+  accent: "#6b7280",
+  rect: { minX: 96, maxX: 106, minZ: -4.5, maxZ: 2 },
+  doors: [],
+  workstations: [],
 };
 
 const payouts: DepartmentDef = {
@@ -152,4 +194,4 @@ const calls: DepartmentDef = {
   workstations: [data("fiber.calls", "Calls Console", "Upcoming and recent calls", "fiber:calls", 0.6, 0, -PI / 2)],
 };
 
-export const FIBER_DEPARTMENTS: DepartmentDef[] = [lobby, pipeline, sales, recruiters, payouts, calls];
+export const FIBER_DEPARTMENTS: DepartmentDef[] = [lobby, pipeline, sales, leadership, recruiters, bench, payouts, calls];

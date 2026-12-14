@@ -83,7 +83,7 @@ function EntranceSign({ d }: { d: DoorPlacement }) {
   const b = layout.buildings.find((x) => x.id === d.buildingId)!;
   const n = sideNormal(d.side);
   const rotY = Math.atan2(n.x, n.z);
-  const accent = b.style === "warehouse" ? "#5fb3c9" : "#d4b26a";
+  const accent = b.style === "warehouse" ? "#3f9a6a" : "#d4b26a";
   return (
     <group position={[d.cx + n.x * 0.25, b.wallHeight - 1.0, d.cz + n.z * 0.25]} rotation={[0, rotY, 0]}>
       <Text font={FONT_SEMIBOLD} fontSize={0.6} letterSpacing={0.2} color="#f2ede3" anchorX="center" anchorY="middle">
@@ -126,7 +126,7 @@ function BuildingFloor({ b }: { b: BuildingDef }) {
       geometry={geometries.plane}
       material={mat}
       rotation-x={-Math.PI / 2}
-      position={[c.x, 0.001, c.z]}
+      position={[c.x, 0.003, c.z]}
       scale={[b.bounds.maxX - b.bounds.minX, b.bounds.maxZ - b.bounds.minZ, 1]}
       receiveShadow
     />
@@ -146,13 +146,13 @@ function RoomFloor({ dept }: { dept: DepartmentDef }) {
   return (
     <group position={[c.x, 0, c.z]}>
       {dept.walls !== false && (
-        <mesh geometry={geometries.plane} material={materials.roomFloor} rotation-x={-Math.PI / 2} position-y={0.004} scale={[w, d, 1]} receiveShadow />
+        <mesh geometry={geometries.plane} material={materials.roomFloor} rotation-x={-Math.PI / 2} position-y={0.012} scale={[w, d, 1]} receiveShadow />
       )}
       {/* Accent inlay just inside the walls */}
-      <mesh geometry={geometries.box} material={accent} position={[0, 0.008, -d / 2 + inset]} scale={[w - inset * 2, 0.004, t]} />
-      <mesh geometry={geometries.box} material={accent} position={[0, 0.008, d / 2 - inset]} scale={[w - inset * 2, 0.004, t]} />
-      <mesh geometry={geometries.box} material={accent} position={[-w / 2 + inset, 0.008, 0]} scale={[t, 0.004, d - inset * 2]} />
-      <mesh geometry={geometries.box} material={accent} position={[w / 2 - inset, 0.008, 0]} scale={[t, 0.004, d - inset * 2]} />
+      <mesh geometry={geometries.box} material={accent} position={[0, 0.018, -d / 2 + inset]} scale={[w - inset * 2, 0.004, t]} />
+      <mesh geometry={geometries.box} material={accent} position={[0, 0.018, d / 2 - inset]} scale={[w - inset * 2, 0.004, t]} />
+      <mesh geometry={geometries.box} material={accent} position={[-w / 2 + inset, 0.018, 0]} scale={[t, 0.004, d - inset * 2]} />
+      <mesh geometry={geometries.box} material={accent} position={[w / 2 - inset, 0.018, 0]} scale={[t, 0.004, d - inset * 2]} />
     </group>
   );
 }
@@ -202,7 +202,7 @@ export function Building() {
         geometry={geometries.plane}
         material={materials.ground}
         rotation-x={-Math.PI / 2}
-        position={[(campus.minX + campus.maxX) / 2, -0.002, (campus.minZ + campus.maxZ) / 2]}
+        position={[(campus.minX + campus.maxX) / 2, -0.04, (campus.minZ + campus.maxZ) / 2]}
         scale={[campus.maxX - campus.minX + 200, campus.maxZ - campus.minZ + 200, 1]}
         receiveShadow
         name="floor"
@@ -212,7 +212,7 @@ export function Building() {
       ))}
       {/* Corridor gold inlays */}
       {[-3.4, 3.4].map((z) => (
-        <mesh key={z} geometry={geometries.box} material={materials.goldTrim} position={[0, 0.006, z]} scale={[b.maxX - b.minX - 4, 0.004, 0.03]} />
+        <mesh key={z} geometry={geometries.box} material={materials.goldTrim} position={[0, 0.016, z]} scale={[b.maxX - b.minX - 4, 0.004, 0.03]} />
       ))}
 
       {WORLD.walls.map((w) => (

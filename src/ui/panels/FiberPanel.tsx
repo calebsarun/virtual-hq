@@ -16,7 +16,8 @@ import {
 import { FIBER_STAGES } from "@/domain/world";
 import { useFiber } from "@/state/fiber-store";
 import { useWorld } from "@/state/world-store";
-import { travelToWorkstation } from "../actions";
+import { locatePerson } from "../actions";
+import { PersonPanelBody } from "./PersonPanel";
 import { Badge, Button, Drawer, NotYet, Row, Section } from "./PanelHost";
 
 const ACTIVITY: Record<string, { label: string; color: string }> = {
@@ -30,11 +31,11 @@ export function activityColor(a: string) {
   return ACTIVITY[a]?.color ?? "#9ca3af";
 }
 
-function Dot({ activity }: { activity: string }) {
+export function Dot({ activity }: { activity: string }) {
   return <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: activityColor(activity) }} />;
 }
 
-function ago(iso?: string) {
+export function ago(iso?: string) {
   if (!iso) return "";
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
   if (s < 60) return "just now";
@@ -42,21 +43,21 @@ function ago(iso?: string) {
   return `${Math.round(s / 3600)} h ago`;
 }
 
-function when(iso?: string | null) {
+export function when(iso?: string | null) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function day(iso?: string | null) {
+export function day(iso?: string | null) {
   if (!iso) return "—";
   const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** Wraps every fiber panel: shows where the numbers come from and how fresh they are. */
-function FiberShell({ title, eyebrow, children, wide }: { title: string; eyebrow?: string; children: (d: FiberData) => ReactNode; wide?: boolean }) {
+export function FiberShell({ title, eyebrow, children, wide }: { title: string; eyebrow?: string; children: (d: FiberData) => ReactNode; wide?: boolean }) {
   const result = useFiber((s) => s.result);
   return (
     <Drawer eyebrow={eyebrow ?? "FIBER WAREHOUSE"} title={title} wide={wide}>
@@ -93,7 +94,7 @@ function PersonRow({ p, extra }: { p: FiberPerson; extra?: ReactNode }) {
   return (
     <button
       type="button"
-      onClick={() => open({ type: "fiber-person", id: String(p.id) })}
+      onClick={() => open({ type: "person", key: `fiber:${p.id}` })}
       className="flex w-full items-center gap-2.5 border-b border-white/5 py-2 text-left last:border-0 hover:bg-white/[0.03]"
     >
       <Dot activity={p.activity} />
@@ -271,6 +272,10 @@ function Recruiter({ rank }: { rank: number }) {
               <Row k="Team deals all time" v={num(r.team_deals)} />
               {r.upline_name && <Row k="Upline" v={r.upline_name} />}
             </Section>
+            <div className="mb-5 flex flex-wrap gap-2">
+              <Button primary onClick={() => useWorld.getState().openPanel({ type: "person", key: `fiber:${r.id}` })}>Open {r.name.split(" ")[0]}&rsquo;s profile</Button>
+              <Button onClick={() => locatePerson(`fiber:${r.id}`)}>Locate</Button>
+            </div>
             <Section title={`Direct team (${team.length})`}>
               {team.map((p) => (
                 <PersonRow key={p.id} p={p} extra={FIBER_STAGES.find((s) => s.key === p.stage)?.label ?? p.stage} />
@@ -278,6 +283,18 @@ function Recruiter({ rank }: { rank: number }) {
             </Section>
           </>
         );
+      }}
+    </FiberShell>
+  );
+}
+
+function Leader({ index }: { index: number }) {
+  return (
+    <FiberShell title={`Leader desk ${index + 1}`}>
+      {(d) => {
+        const l = d.leaders[index];
+        if (!l) return <p className="text-white/45">No leader listed for this desk. The dashboard lists {d.leaders.length} leader(s).</p>;
+        return <PersonPanelBody personKey={`fiber:${l.id}`} />;
       }}
     </FiberShell>
   );
@@ -373,6 +390,8 @@ export function FiberPanel({ dataRef, wsId }: { dataRef: string; wsId: string })
         return <Payouts />;
       case "calls":
         return <Calls />;
+      case "leader":
+        return <Leader index={Number(arg)} />;
       default:
         return null;
     }
@@ -381,50 +400,3 @@ export function FiberPanel({ dataRef, wsId }: { dataRef: string; wsId: string })
   return body;
 }
 
-export function FiberPersonPanel({ id }: { id: string }) {
-  return (
-    <FiberShell title="Person" eyebrow="FIBER · PERSON">
-      {(d) => {
-        const p = d.people.find((x) => String(x.id) === id);
-        if (!p) return <p className="text-white/45">This person is no longer in the feed.</p>;
-        const stage = FIBER_STAGES.find((s) => s.key === p.stage);
-        return (
-          <>
-            <Section title={p.name}>
-              <Row k="Role" v={p.role === "recruiter" ? "Recruiter" : "Rep"} />
-              <Row k="Stage" v={stage?.label ?? p.stage} />
-              <Row
-                k="Activity"
-                v={
-                  <span className="inline-flex items-center gap-1.5">
-                    <Dot activity={p.activity} /> {ACTIVITY[p.activity]?.label ?? p.activity}
-                  </span>
-                }
-              />
-              {p.days_quiet != null && <Row k="Days quiet" v={num(p.days_quiet)} />}
-              {p.track_name && <Row k="Track" v={p.track_name} />}
-              {p.upline_name && <Row k="Upline" v={p.upline_name} />}
-              {p.city && <Row k="City" v={p.city} />}
-              {p.source && <Row k="Source" v={p.source} />}
-              <Row k="Joined" v={day(p.created)} />
-              {p.steps_total ? <Row k="Onboarding steps" v={`${p.steps_done ?? 0} of ${p.steps_total}`} /> : null}
-              {p.flyout_date && <Row k="Flyout" v={day(p.flyout_date)} />}
-            </Section>
-            <Section title="Sales">
-              <Row k="Deals (this month)" v={`${num(p.deals)} (${num(p.deals_this_month)})`} />
-              <Row k="Installs" v={num(p.installs)} />
-              <Row k="Clawbacks / cancelled" v={`${num(p.clawbacks)} / ${num(p.cancelled)}`} />
-              <Row k="First sale" v={day(p.first_sale_at)} />
-              <Row k="Last sale" v={day(p.last_sale)} />
-            </Section>
-            {stage && (
-              <div className="flex gap-2">
-                <Button onClick={() => travelToWorkstation(`fiber.stage.${stage.key}`, { interact: true })}>Walk to {stage.label} lane</Button>
-              </div>
-            )}
-          </>
-        );
-      }}
-    </FiberShell>
-  );
-}

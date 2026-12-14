@@ -18,7 +18,7 @@ export type Panel =
   | { type: "settings" }
   | { type: "controls" }
   | { type: "fiber"; ref: string; wsId: string }
-  | { type: "fiber-person"; id: string }
+  | { type: "person"; key: string }
   | null;
 
 export interface TeleportRequest {

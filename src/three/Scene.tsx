@@ -1,6 +1,7 @@
 "use client";
 
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import * as THREE from "three";
 import { Suspense, useCallback, useEffect, useRef } from "react";
 import { input, installInput } from "@/lib/input";
 import { birdView } from "@/state/player";
@@ -15,7 +16,9 @@ import { Sky } from "./Sky";
 import { Effects, StudioEnvironment } from "./Effects";
 import { NavMarker } from "./NavMarker";
 import { Props } from "./Props";
+import { Landscape } from "./Landscape";
 import { FiberWorld } from "./FiberWorld";
+import { Workforce } from "./Workforce";
 import { Workstations } from "./Workstations";
 
 const QUALITY = {
@@ -45,22 +48,35 @@ function TravelCatcher() {
 }
 
 function Lights({ shadows, mapSize }: { shadows: boolean; mapSize: number }) {
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const scene = useThree((st) => st.scene);
+  // The sun aims at the middle of the campus; its target must live in the scene to count.
+  useEffect(() => {
+    const l = sun.current;
+    if (!l) return;
+    l.target.position.set(34, 0, -3);
+    scene.add(l.target);
+    return () => {
+      scene.remove(l.target);
+    };
+  }, [scene]);
   return (
     <>
       <ambientLight intensity={0.75} color="#e4e2dc" />
       <hemisphereLight args={["#d8dce4", "#2a2218", 1.1]} />
       <directionalLight
-        position={[22, 38, 14]}
-        intensity={1.8}
-        color="#fff1dc"
+        ref={sun}
+        position={[70, 40, 40]}
+        intensity={2.4}
+        color="#ffdcb0"
         castShadow={shadows}
         shadow-mapSize={[mapSize, mapSize]}
-        shadow-camera-left={-45}
-        shadow-camera-right={45}
-        shadow-camera-top={30}
-        shadow-camera-bottom={-30}
+        shadow-camera-left={-85}
+        shadow-camera-right={85}
+        shadow-camera-top={45}
+        shadow-camera-bottom={-45}
         shadow-camera-near={1}
-        shadow-camera-far={100}
+        shadow-camera-far={180}
         shadow-bias={-0.0004}
       />
     </>
@@ -154,7 +170,7 @@ export function Scene() {
         onPointerMissed={() => useWorld.getState().setHover(null)}
       >
         <color attach="background" args={[PALETTE.background]} />
-        <fog attach="fog" args={[PALETTE.background, 40, 190]} />
+        <fog attach="fog" args={["#8a7a66", 70, 260]} />
         <Sky />
         <Lights shadows={q.shadows} mapSize={q.shadowMap} />
         <Suspense fallback={null}>
@@ -162,7 +178,9 @@ export function Scene() {
           <Building />
           <Workstations />
           <FiberWorld />
+          <Workforce />
           <Props />
+          <Landscape />
         </Suspense>
         <NavMarker />
         <Avatar />
