@@ -23,13 +23,13 @@ export function easternClock(at: Date = new Date()) {
   return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) };
 }
 
-function isCancelled(s: FiberSale) {
-  return Boolean(s.cancelled_at) || /cancel/i.test(s.status ?? "");
-}
-
-/** How many sales one feed row stands for (rows can carry a count in `n`). */
-function units(s: FiberSale) {
-  return typeof s.n === "number" && Number.isFinite(s.n) && s.n > 0 ? s.n : 1;
+/**
+ * Same rule the feed uses for its own "deals" totals: `n` is +1 for a sale and -1 for a
+ * clawback, and rows with status "Cancelled" don't count.
+ */
+function isDeal(s: FiberSale) {
+  if (typeof s.n === "number" && s.n <= 0) return false;
+  return !/^cancel/i.test(s.status ?? "");
 }
 
 export interface LeaderboardRow {
@@ -53,9 +53,9 @@ export interface Leaderboard {
 export function buildLeaderboard(data: FiberData, date: string, teamStages: string[] = DEFAULT_TEAM_STAGES): Leaderboard {
   const counts = new Map<string, number>();
   for (const s of data.sales) {
-    if (!s.rep || typeof s.date !== "string" || s.date.slice(0, 10) !== date || isCancelled(s)) continue;
+    if (!s.rep || typeof s.date !== "string" || s.date.slice(0, 10) !== date || !isDeal(s)) continue;
     const name = s.rep.trim();
-    counts.set(name, (counts.get(name) ?? 0) + units(s));
+    counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const stages = new Set(teamStages);
   for (const p of data.people) {

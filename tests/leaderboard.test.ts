@@ -14,9 +14,11 @@ const base = (sales: FiberData["sales"], people: FiberData["people"]): FiberData
 const data = base(
   [
     { id: 1, date: "2026-12-13", rep: "Lamin" },
-    { id: 2, date: "2026-12-13", rep: "Lamin", n: 2 },
+    { id: 2, date: "2026-12-13", rep: "Lamin", n: 1 },
+    { id: 6, date: "2026-12-13", rep: "Lamin", n: 1 },
+    { id: 7, date: "2026-12-13", rep: "Lamin", n: -1 },
     { id: 3, date: "2026-12-13", rep: "Ari" },
-    { id: 4, date: "2026-12-13", rep: "Ari", status: "cancelled" },
+    { id: 4, date: "2026-12-13", rep: "Ari", status: "Cancelled", n: 1 },
     { id: 5, date: "2026-12-12", rep: "Bo" },
   ],
   [
