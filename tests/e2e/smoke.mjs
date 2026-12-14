@@ -43,6 +43,21 @@ await page.addInitScript(() => {
     localStorage.setItem("vhq.settings.v1", JSON.stringify({ state: { graphics: "performance" }, version: 0 }));
   }
 });
+// Passcode gate (set E2E_PASSCODE when the server has HQ_PASSCODE).
+if (process.env.E2E_PASSCODE) {
+  const anon = await fetch(`${base}/api/fiber`);
+  check("data API refuses visitors without the passcode", anon.status === 401, `status ${anon.status}`);
+  await page.goto(base, { waitUntil: "load" });
+  check("redirects to the login screen", page.url().endsWith("/login"), page.url());
+  await page.getByLabel("Passcode").fill("wrong-code");
+  await page.getByRole("button", { name: "Enter HQ" }).click();
+  await page.getByText("Wrong passcode").waitFor({ timeout: 5000 }).catch(() => {});
+  check("rejects a wrong passcode", await page.getByText("Wrong passcode").isVisible());
+  await page.getByLabel("Passcode").fill(process.env.E2E_PASSCODE);
+  await page.getByRole("button", { name: "Enter HQ" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 10000 });
+  errors.length = 0; // the wrong-passcode 401 is expected
+}
 await page.goto(base, { waitUntil: "load" });
 await page.waitForSelector("canvas", { timeout: 30000 });
 await page.waitForFunction(() => !!window.__VHQ__);
@@ -80,14 +95,14 @@ await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
 check("Esc closes the panel", (await S()).panel === null);
 
-// Exterior wall collision: sprint east down the corridor for a long time.
-await teleport(0, 0, -Math.PI / 2); // yaw -90° faces east
+// Exterior wall collision: sprint west down the corridor (the east end is the entrance).
+await teleport(0, 0, Math.PI / 2); // yaw 90° faces west
 await page.waitForTimeout(300);
 await page.keyboard.down("Shift");
-await holdUntil("w", () => window.__VHQ__.player.x > 38 && window.__VHQ__.player.speed < 0.05, null, 40000);
+await holdUntil("w", () => window.__VHQ__.player.x < -38 && window.__VHQ__.player.speed < 0.05, null, 40000);
 await page.keyboard.up("Shift");
 p = await P();
-check("exterior wall stops the player", p.x < 40 && p.x > 38, `x=${p.x.toFixed(2)}`);
+check("exterior wall stops the player", p.x > -40 && p.x < -38, `x=${p.x.toFixed(2)}`);
 
 // Glass wall collision from the corridor.
 await teleport(-32, -1.5, 0);
@@ -159,6 +174,32 @@ check("clicking a desk walks there and opens it", s.panel?.type === "workstation
 await page.screenshot({ path: `${shots}/08b-walked-to-desk.png` });
 await page.keyboard.press("Escape");
 
+// Fiber warehouse: live data from the business's dashboard feed.
+const fiber = await page.evaluate(() => window.__VHQ__.fiber.getState().result);
+check("fiber feed connected", fiber.status === "connected", fiber.status === "error" ? fiber.error : fiber.status);
+await page.evaluate(() => window.__VHQ__.walkToInteract("fiber.overview"));
+await page.waitForFunction(() => window.__VHQ__.world.getState().panel?.type === "fiber", null, { timeout: 120000 }).catch(() => {});
+s = await S();
+check("walks from the HQ to the Fiber Warehouse and opens the overview", s.panel?.type === "fiber" && s.panel.ref === "fiber:overview", JSON.stringify(s.panel));
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${shots}/13-fiber-overview.png` });
+if (fiber.status === "connected") {
+  const people = await page.locator('[data-testid="panel"]').innerText();
+  check("overview shows the feed's own head count", people.includes(fiber.data.summary.people.toLocaleString("en-US")));
+}
+await page.keyboard.press("Escape");
+await teleport(80, -2, 0);
+await page.waitForTimeout(3000);
+await page.screenshot({ path: `${shots}/14-fiber-pipeline.png` });
+await page.keyboard.press("3");
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${shots}/15-fiber-birds-eye.png` });
+await page.keyboard.press("2");
+await page.evaluate(() => window.__VHQ__.world.getState().openPanel({ type: "fiber", ref: "fiber:stage:applied", wsId: "fiber.stage.applied" }));
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${shots}/16-fiber-stage-panel.png` });
+await page.keyboard.press("Escape");
+
 // Settings panel and graphics quality.
 await page.getByRole("button", { name: "Settings" }).first().click();
 await page.waitForTimeout(300);
@@ -177,7 +218,7 @@ await page.waitForTimeout(4000);
 await page.screenshot({ path: `${shots}/12-balanced-first-person-command.png` });
 
 const health = await page.evaluate(() => fetch("/api/health").then((r) => r.json()));
-check("health API responds honestly", health.status === "ok" && health.services.ai === "not_configured");
+check("health API responds honestly", health.status === "ok" && health.services.ai === "not_configured", JSON.stringify(health.services));
 
 // Installable as a desktop app (Chrome's own installability check).
 const cdp = await page.context().newCDPSession(page);

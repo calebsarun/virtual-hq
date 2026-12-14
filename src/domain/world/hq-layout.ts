@@ -1,4 +1,5 @@
-import type { DepartmentDef, WorkstationDef, WorldLayout } from "./types";
+import { FIBER_BUILDING, FIBER_DEPARTMENTS } from "./fiber-layout";
+import type { BuildingDef, DepartmentDef, WorkstationDef, WorldLayout } from "./types";
 
 /**
  * The initial headquarters layout (Floor 1).
@@ -40,6 +41,7 @@ const executive: DepartmentDef = {
   shortName: "Command",
   status: "operational",
   businessId: "hq",
+  buildingId: "hq",
   description:
     "The central control room. The main command console is where you will talk to the central AI orchestrator and see the whole organisation at once.",
   accent: "#d4b26a",
@@ -69,6 +71,7 @@ const contentStudio: DepartmentDef = {
   shortName: "Content",
   status: "operational",
   businessId: "content",
+  buildingId: "hq",
   description:
     "Professional creative production: research, strategy, scripting, editing, design, publishing and analytics for short-form content.",
   accent: "#e8e2d4",
@@ -93,6 +96,7 @@ const recruiting: DepartmentDef = {
   shortName: "Recruiting",
   status: "operational",
   businessId: "recruiting",
+  buildingId: "hq",
   description:
     "Recruitment operations centre: lead research, candidate sourcing, outreach, interview scheduling and recruiting analytics.",
   accent: "#b8c4cf",
@@ -129,6 +133,7 @@ const plannedDepartments: DepartmentDef[] = PLANNED.map(([id, name, shortName, d
     shortName,
     status: "planned",
     businessId: "hq",
+    buildingId: "hq",
     description: `${description}. Planned department: the space is reserved and ready to be configured.`,
     accent: "#7a7a80",
     rect: { minX, maxX: minX + ROOM_W, minZ: 4, maxZ: 18 },
@@ -141,16 +146,29 @@ const plannedDepartments: DepartmentDef[] = PLANNED.map(([id, name, shortName, d
   };
 });
 
-export const HQ_LAYOUT: WorldLayout = {
-  id: "hq-floor-1",
-  name: "Virtual HQ",
+export const HQ_BUILDING: BuildingDef = {
+  id: "hq",
+  name: "Headquarters",
+  businessId: "hq",
+  style: "office",
   bounds: { minX: -40, maxX: 40, minZ: -26, maxZ: 20 },
+  wallHeight: 4.5,
+  // East entrance at the end of the main corridor leads out to the Fiber warehouse.
+  doors: [{ side: "east", offset: 3, width: 4 }],
+};
+
+export const HQ_LAYOUT: WorldLayout = {
+  id: "campus",
+  name: "Virtual HQ",
+  bounds: { minX: -44, maxX: 112, minZ: -30, maxZ: 24 },
   wallHeight: 4,
+  buildings: [HQ_BUILDING, FIBER_BUILDING],
   spawn: { x: 0, z: -0.5, yaw: 0 },
   businesses: [
     { id: "hq", name: "Headquarters" },
     { id: "content", name: "Content Studio" },
     { id: "recruiting", name: "Recruiting" },
+    { id: "fiber", name: "Fiber recruiting" },
   ],
-  departments: [executive, contentStudio, recruiting, ...plannedDepartments],
+  departments: [executive, contentStudio, recruiting, ...plannedDepartments, ...FIBER_DEPARTMENTS],
 };

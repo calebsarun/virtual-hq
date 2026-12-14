@@ -3,7 +3,19 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { WORLD, departmentAt, findPath, isBlocked, moveWithCollision, nearestWalkable, pathLength, pickInteractable } from "@/domain/world";
+import {
+  WORLD,
+  buildingAt,
+  placeName,
+  departmentAt,
+  findPath,
+  spaceAt,
+  isBlocked,
+  moveWithCollision,
+  nearestWalkable,
+  pathLength,
+  pickInteractable,
+} from "@/domain/world";
 import { input } from "@/lib/input";
 import { navGrid, route } from "@/state/nav";
 import { EYE_HEIGHT, PLAYER_RADIUS, birdView, player } from "@/state/player";
@@ -17,7 +29,7 @@ const JUMP_SPEED = 6.5;
 const SPRINT_MULT = 1.9;
 const LOOK_SPEED = 0.0022;
 const BIRD_MIN = 14;
-const BIRD_MAX = 90;
+const BIRD_MAX = 130;
 const TP_MIN = 1.6;
 const TP_MAX = 12;
 const SHOULDER = 1.55;
@@ -38,12 +50,21 @@ function wrapAngle(a: number) {
   return a;
 }
 
-function angleDamp(current: number, target: number, lambda: number, dt: number) {
+function angleDamp(
+  current: number,
+  target: number,
+  lambda: number,
+  dt: number,
+) {
   return current + wrapAngle(target - current) * (1 - Math.exp(-lambda * dt));
 }
 
 function forward3(yaw: number, pitch: number, out: THREE.Vector3) {
-  return out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  return out.set(
+    -Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    -Math.cos(yaw) * Math.cos(pitch),
+  );
 }
 
 /**
@@ -66,17 +87,26 @@ export function PlayerController() {
   const tpDistance = useRef(useSettings.getState().cameraDistance);
   const jumpHeld = useRef(false);
 
-  useEffect(() => useSettings.subscribe((s) => (tpDistance.current = s.cameraDistance)), []);
+  useEffect(
+    () => useSettings.subscribe((s) => (tpDistance.current = s.cameraDistance)),
+    [],
+  );
 
   // When entering bird's-eye, show the whole building.
   useEffect(
     () =>
       useWorld.subscribe((s, prev) => {
         if (s.cameraMode === "bird" && prev.cameraMode !== "bird") {
-          const b = WORLD.layout.bounds;
+          // Open on the building the character is in (or the whole campus when outside).
+          const b =
+            buildingAt(WORLD.layout, player.x, player.z)?.bounds ??
+            WORLD.layout.bounds;
           birdView.x = (b.minX + b.maxX) / 2;
           birdView.z = (b.minZ + b.maxZ) / 2;
-          birdView.height = 60;
+          birdView.height = Math.min(
+            110,
+            Math.max(45, (b.maxX - b.minX) * 0.75),
+          );
         }
       }),
     [],
@@ -105,7 +135,19 @@ export function PlayerController() {
     const tp = world.teleport;
     if (tp && tp.seq !== lastTeleport.current) {
       lastTeleport.current = tp.seq;
-      Object.assign(player, { x: tp.x, z: tp.z, y: 0, vy: 0, vx: 0, vz: 0, yaw: tp.yaw, yawTarget: tp.yaw, bodyYaw: tp.yaw, pitch: -0.25, pitchTarget: -0.25 });
+      Object.assign(player, {
+        x: tp.x,
+        z: tp.z,
+        y: 0,
+        vy: 0,
+        vx: 0,
+        vz: 0,
+        yaw: tp.yaw,
+        yawTarget: tp.yaw,
+        bodyYaw: tp.yaw,
+        pitch: -0.25,
+        pitchTarget: -0.25,
+      });
       route.active = false;
       transition.current = 0;
     }
@@ -139,11 +181,19 @@ export function PlayerController() {
     if (mode !== "bird") {
       player.yawTarget -= dx * sens;
       const [minP, maxP] = mode === "first" ? [-1.45, 1.45] : [-1.1, 0.35];
-      player.pitchTarget = THREE.MathUtils.clamp(player.pitchTarget + dy * sens * (settings.invertY ? 1 : -1), minP, maxP);
+      player.pitchTarget = THREE.MathUtils.clamp(
+        player.pitchTarget + dy * sens * (settings.invertY ? 1 : -1),
+        minP,
+        maxP,
+      );
       if (dx !== 0 || dy !== 0) faceYaw.current = null;
     }
     if (mode === "third" && wheel !== 0) {
-      tpDistance.current = THREE.MathUtils.clamp(tpDistance.current * (1 + wheel * 0.001), TP_MIN, TP_MAX);
+      tpDistance.current = THREE.MathUtils.clamp(
+        tpDistance.current * (1 + wheel * 0.001),
+        TP_MIN,
+        TP_MAX,
+      );
     }
 
     // ---- Movement intent -----------------------------------------------
@@ -165,10 +215,16 @@ export function PlayerController() {
       const b = WORLD.layout.bounds;
       birdView.x = THREE.MathUtils.clamp(birdView.x, b.minX, b.maxX);
       birdView.z = THREE.MathUtils.clamp(birdView.z, b.minZ, b.maxZ);
-      if (wheel !== 0) birdView.height = THREE.MathUtils.clamp(birdView.height * (1 + wheel * 0.001), BIRD_MIN, BIRD_MAX);
+      if (wheel !== 0)
+        birdView.height = THREE.MathUtils.clamp(
+          birdView.height * (1 + wheel * 0.001),
+          BIRD_MIN,
+          BIRD_MAX,
+        );
     }
 
-    const shift = !uiOpen && (input.isDown("ShiftLeft") || input.isDown("ShiftRight"));
+    const shift =
+      !uiOpen && (input.isDown("ShiftLeft") || input.isDown("ShiftRight"));
     if (route.active) {
       navigating = true;
       let wp = route.points[route.index];
@@ -210,7 +266,8 @@ export function PlayerController() {
     }
 
     // Smooth acceleration / deceleration.
-    const accelerating = Math.hypot(wantX, wantZ) > Math.hypot(player.vx, player.vz);
+    const accelerating =
+      Math.hypot(wantX, wantZ) > Math.hypot(player.vx, player.vz);
     const k = 1 - Math.exp(-(accelerating ? ACCEL : DECEL) * dt);
     player.vx += (wantX - player.vx) * k;
     player.vz += (wantZ - player.vz) * k;
@@ -220,10 +277,16 @@ export function PlayerController() {
     }
 
     const before = { x: player.x, z: player.z };
-    const next = moveWithCollision(before, { x: player.vx * dt, z: player.vz * dt }, PLAYER_RADIUS, WORLD.colliders);
+    const next = moveWithCollision(
+      before,
+      { x: player.vx * dt, z: player.vz * dt },
+      PLAYER_RADIUS,
+      WORLD.colliders,
+    );
     player.x = next.x;
     player.z = next.z;
-    player.speed = Math.hypot(next.x - before.x, next.z - before.z) / Math.max(dt, 1e-4);
+    player.speed =
+      Math.hypot(next.x - before.x, next.z - before.z) / Math.max(dt, 1e-4);
 
     // A route that stops making progress (e.g. blocked) is abandoned.
     if (navigating && route.active) {
@@ -239,11 +302,14 @@ export function PlayerController() {
     const moveYaw = Math.atan2(-player.vx, -player.vz);
     if (moving && (mode !== "first" || navigating)) {
       player.bodyYaw = angleDamp(player.bodyYaw, moveYaw, 10, dt);
-      if (navigating && mode === "first") player.yawTarget = angleDamp(player.yawTarget, moveYaw, 5, dt);
+      if (navigating && mode === "first")
+        player.yawTarget = angleDamp(player.yawTarget, moveYaw, 5, dt);
     } else if (faceYaw.current !== null) {
       player.bodyYaw = angleDamp(player.bodyYaw, faceYaw.current, 8, dt);
-      if (mode === "first") player.yawTarget = angleDamp(player.yawTarget, faceYaw.current, 8, dt);
-      if (Math.abs(wrapAngle(player.bodyYaw - faceYaw.current)) < 0.01) faceYaw.current = null;
+      if (mode === "first")
+        player.yawTarget = angleDamp(player.yawTarget, faceYaw.current, 8, dt);
+      if (Math.abs(wrapAngle(player.bodyYaw - faceYaw.current)) < 0.01)
+        faceYaw.current = null;
     } else if (mode === "first") {
       player.bodyYaw = player.yaw;
     }
@@ -284,12 +350,22 @@ export function PlayerController() {
       const bobAmt = player.grounded ? Math.min(player.speed / 3.5, 1.6) : 0;
       const bobY = Math.sin(bob.current * 2) * 0.028 * bobAmt;
       const bobX = Math.cos(bob.current) * 0.018 * bobAmt;
-      desiredCam.set(player.x + Math.cos(player.yaw) * bobX, player.y + EYE_HEIGHT + bobY, player.z - Math.sin(player.yaw) * bobX);
-      desiredLook.copy(desiredCam).add(forward3(player.yaw, player.pitch, tmpDir));
+      desiredCam.set(
+        player.x + Math.cos(player.yaw) * bobX,
+        player.y + EYE_HEIGHT + bobY,
+        player.z - Math.sin(player.yaw) * bobX,
+      );
+      desiredLook
+        .copy(desiredCam)
+        .add(forward3(player.yaw, player.pitch, tmpDir));
     } else if (mode === "third") {
       const rx = Math.cos(player.yaw);
       const rz = -Math.sin(player.yaw);
-      desiredLook.set(player.x + rx * SHOULDER_OFFSET, player.y + SHOULDER, player.z + rz * SHOULDER_OFFSET);
+      desiredLook.set(
+        player.x + rx * SHOULDER_OFFSET,
+        player.y + SHOULDER,
+        player.z + rz * SHOULDER_OFFSET,
+      );
       forward3(player.yaw, player.pitch, tmpDir);
       let dist = tpDistance.current;
       tmpBack.copy(tmpDir).negate();
@@ -299,11 +375,11 @@ export function PlayerController() {
       if (hit) dist = Math.max(0.6, hit.distance - 0.25);
       // Keep the camera in the same space as the character so it never looks
       // through an open doorway from inside another room.
-      const zone = departmentAt(WORLD.layout, player.x, player.z)?.id ?? null;
+      const zone = spaceAt(WORLD.layout, player.x, player.z);
       for (let d = 0.3; d < dist; d += 0.15) {
         const px = desiredLook.x - tmpDir.x * d;
         const pz = desiredLook.z - tmpDir.z * d;
-        if ((departmentAt(WORLD.layout, px, pz)?.id ?? null) !== zone) {
+        if (spaceAt(WORLD.layout, px, pz) !== zone) {
           dist = Math.max(0.6, d - 0.3);
           break;
         }
@@ -311,11 +387,19 @@ export function PlayerController() {
       desiredCam.copy(desiredLook).addScaledVector(tmpDir, -dist);
     } else {
       desiredLook.set(birdView.x, 0, birdView.z);
-      desiredCam.set(birdView.x, birdView.height, birdView.z + birdView.height * 0.38);
+      desiredCam.set(
+        birdView.x,
+        birdView.height,
+        birdView.z + birdView.height * 0.38,
+      );
     }
 
     const transitioning = transition.current < 1;
-    const smoothing = transitioning ? 0.86 : mode === "first" ? 0 : settings.cameraSmoothing;
+    const smoothing = transitioning
+      ? 0.86
+      : mode === "first"
+        ? 0
+        : settings.cameraSmoothing;
     const alpha = smoothing <= 0 ? 1 : 1 - Math.pow(smoothing, dt * 60);
     camera.position.lerp(desiredCam, alpha);
     lookAt.current.lerp(desiredLook, alpha);
@@ -324,15 +408,24 @@ export function PlayerController() {
     // ---- World state → store (only on change) --------------------------
     const dept = departmentAt(WORLD.layout, player.x, player.z);
     const deptId = dept?.id ?? null;
-    if (deptId !== world.currentDepartmentId) {
+    if (deptId !== world.currentDepartmentId)
       world.setCurrentDepartment(deptId);
-      world.showToast(dept ? `Entering ${dept.name}` : "Main corridor");
+    const place = placeName(WORLD.layout, player.x, player.z);
+    if (place !== world.currentPlace) {
+      world.setCurrentPlace(place);
+      world.showToast(
+        dept || place !== "Main corridor" ? `Entering ${place}` : place,
+      );
     }
 
     let targetId: string | null = null;
     if (mode !== "bird" && !uiOpen) {
       const fy = mode === "first" ? player.yaw : player.bodyYaw;
-      targetId = pickInteractable(WORLD.interactables, player, { x: -Math.sin(fy), z: -Math.cos(fy) })?.id ?? null;
+      targetId =
+        pickInteractable(WORLD.interactables, player, {
+          x: -Math.sin(fy),
+          z: -Math.cos(fy),
+        })?.id ?? null;
     }
     if (targetId !== world.targetId) world.setTarget(targetId);
   });

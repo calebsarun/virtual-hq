@@ -39,9 +39,8 @@ function Clock() {
 }
 
 export function TopBar() {
-  const deptId = useWorld((s) => s.currentDepartmentId);
+  const place = useWorld((s) => s.currentPlace);
   const openPanel = useWorld((s) => s.openPanel);
-  const dept = WORLD.layout.departments.find((d) => d.id === deptId);
   const { health, error } = useHealth();
   const online = !!health && !error;
 
@@ -52,7 +51,7 @@ export function TopBar() {
         <span className="text-sm font-semibold tracking-[0.2em]">{WORLD.layout.name.toUpperCase()}</span>
         <span className="h-4 w-px bg-white/15" />
         <span className="text-sm text-white/70" data-testid="current-location">
-          {dept ? dept.name : "Main corridor"}
+          {place}
         </span>
       </div>
 

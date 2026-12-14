@@ -31,10 +31,10 @@ describe("layout data", () => {
     }
   });
 
-  it("keeps every room inside the building and rooms do not overlap", () => {
-    const b = HQ_LAYOUT.bounds;
+  it("keeps every room inside its building and rooms do not overlap", () => {
     const ds = HQ_LAYOUT.departments;
     for (const d of ds) {
+      const b = HQ_LAYOUT.buildings.find((x) => x.id === d.buildingId)!.bounds;
       expect(d.rect.minX).toBeGreaterThan(b.minX);
       expect(d.rect.maxX).toBeLessThan(b.maxX);
       expect(d.rect.minZ).toBeGreaterThan(b.minZ);
@@ -78,7 +78,8 @@ describe("wall generation", () => {
   });
 
   it("creates one door placement per door and glass on door walls", () => {
-    const doorCount = HQ_LAYOUT.departments.reduce((n, d) => n + d.doors.length, 0);
+    const doorCount =
+      HQ_LAYOUT.departments.reduce((n, d) => n + d.doors.length, 0) + HQ_LAYOUT.buildings.reduce((n, b) => n + b.doors.length, 0);
     expect(WORLD.doors.length).toBe(doorCount);
     const execSouth = WORLD.walls.filter((w) => w.id.startsWith("executive.south"));
     expect(execSouth.length).toBe(2);
@@ -102,12 +103,19 @@ describe("collision", () => {
     expect(resolveCircleBox({ x: -1, z: 0.5 }, R, box)).toBeNull();
   });
 
-  it("stops the player at the exterior wall", () => {
+  it("walks out of the HQ's east entrance and is stopped by the far warehouse wall", () => {
     const start = { x: 0, z: 0 };
-    // Walk 100m east down the corridor.
-    const end = moveWithCollision(start, { x: 100, z: 0 }, R, WORLD.colliders);
-    expect(end.x).toBeLessThan(HQ_LAYOUT.bounds.maxX);
-    expect(end.x).toBeGreaterThan(HQ_LAYOUT.bounds.maxX - 1);
+    const end = moveWithCollision(start, { x: 300, z: 0 }, R, WORLD.colliders);
+    const fiber = HQ_LAYOUT.buildings.find((b) => b.id === "fiber")!;
+    expect(end.x).toBeLessThan(fiber.bounds.maxX);
+    expect(end.x).toBeGreaterThan(fiber.bounds.maxX - 1);
+  });
+
+  it("stops the player at a solid exterior wall", () => {
+    const hq = HQ_LAYOUT.buildings.find((b) => b.id === "hq")!;
+    const end = moveWithCollision({ x: 0, z: 0 }, { x: -300, z: 0 }, R, WORLD.colliders);
+    expect(end.x).toBeGreaterThan(hq.bounds.minX);
+    expect(end.x).toBeLessThan(hq.bounds.minX + 1);
   });
 
   it("does not let the player walk through a glass wall", () => {
@@ -160,6 +168,12 @@ describe("navigation", () => {
         expect(Math.hypot(last.x - goal.x, last.z - goal.z)).toBeLessThan(0.5);
       }
     }
+  });
+
+  it("routes from the HQ to the Fiber warehouse through both entrances", () => {
+    const path = findPath(grid, HQ_LAYOUT.spawn, { x: 80, z: -8 })!;
+    expect(path).not.toBeNull();
+    expect(departmentAt(HQ_LAYOUT, path[path.length - 1].x, path[path.length - 1].z)?.id).toBe("fiber-pipeline");
   });
 
   it("routes through the door rather than through the glass", () => {

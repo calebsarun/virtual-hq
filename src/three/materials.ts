@@ -19,6 +19,8 @@ export const PALETTE = {
 
 export const materials = {
   floor: new THREE.MeshStandardMaterial({ color: PALETTE.floor, roughness: 0.32, metalness: 0.35 }),
+  ground: new THREE.MeshStandardMaterial({ color: "#121214", roughness: 0.95, metalness: 0 }),
+  concrete: new THREE.MeshStandardMaterial({ color: "#3a3b3f", roughness: 0.55, metalness: 0.1 }),
   roomFloor: new THREE.MeshStandardMaterial({ color: PALETTE.roomFloor, roughness: 0.85, metalness: 0.05 }),
   solidWall: new THREE.MeshStandardMaterial({ color: PALETTE.graphite, roughness: 0.7, metalness: 0.15 }),
   exteriorWall: new THREE.MeshStandardMaterial({ color: "#1c1c20", roughness: 0.9, metalness: 0.05 }),

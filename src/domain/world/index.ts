@@ -10,7 +10,8 @@ export * from "./collision";
 export * from "./interaction";
 export * from "./navigation";
 export * from "./props";
-export { HQ_LAYOUT } from "./hq-layout";
+export { HQ_LAYOUT, HQ_BUILDING } from "./hq-layout";
+export * from "./fiber-layout";
 
 /** Everything the 3D engine needs, derived once from a layout definition. */
 export function compileWorld(layout: WorldLayout) {

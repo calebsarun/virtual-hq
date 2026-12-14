@@ -19,7 +19,8 @@ export function openInteractable(id: string) {
   const s = useWorld.getState();
   releasePointer();
   s.bumpInteract();
-  if (found.ws.kind === "command-console") s.openPanel({ type: "command-center" });
+  if (found.ws.dataRef?.startsWith("fiber:")) s.openPanel({ type: "fiber", ref: found.ws.dataRef, wsId: id });
+  else if (found.ws.kind === "command-console") s.openPanel({ type: "command-center" });
   else if (found.ws.kind === "department-console") s.openPanel({ type: "department", id: found.dept.id });
   else s.openPanel({ type: "workstation", id });
 }

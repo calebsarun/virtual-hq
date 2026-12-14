@@ -7,6 +7,7 @@ import { CommandCenterPanel } from "./CommandCenterPanel";
 import { ControlsPanel } from "./ControlsPanel";
 import { DepartmentPanel } from "./DepartmentPanel";
 import { DirectoryPanel } from "./DirectoryPanel";
+import { FiberPanel, FiberPersonPanel } from "./FiberPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { WorkstationPanel } from "./WorkstationPanel";
 
@@ -42,7 +43,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-export function Row({ k, v }: { k: string; v: ReactNode }) {
+export function Row({ k, v }: { k: ReactNode; v: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 border-b border-white/5 py-2 last:border-0">
       <span className="text-white/55">{k}</span>
@@ -94,5 +95,9 @@ export function PanelHost() {
       return <SettingsPanel />;
     case "controls":
       return <ControlsPanel />;
+    case "fiber":
+      return <FiberPanel dataRef={panel.ref} wsId={panel.wsId} />;
+    case "fiber-person":
+      return <FiberPersonPanel id={panel.id} />;
   }
 }

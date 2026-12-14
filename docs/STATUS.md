@@ -1,6 +1,24 @@
 # Implementation status
 
-Last updated: end of Phase 1.
+Last updated: 14 Dec 2026 (campus + live Fiber Warehouse).
+
+## Live business data (new)
+
+- **Campus with two buildings:** the HQ and the **Fiber Warehouse** to its east (entrance on the
+  HQ's east wall, warehouse entrance on its west wall). Walk, click-to-move or use the directory.
+- **Fiber Warehouse** reads the fiber business's own dashboard feed on the server every minute
+  (`src/server/fiber.ts`, env `FIBER_FEED_URL`, never sent to the browser or logged). Contact
+  details are dropped before anything leaves the server.
+  - **Pipeline floor:** five lanes (Applied, Onboarding, Training, Flyout, Selling) with one figure
+    per real person standing in their stage, coloured by activity (green active, amber follow up,
+    grey inactive, blue new). Hover for a name, click for their record.
+  - **Lobby console:** the business overview. **Sales board:** deals today / week / month and
+    installs. **Top reps** console. **Recruiter desks:** one desk per recruiter, seated by team
+    deals this month. **Payouts office** and **Calls room** consoles.
+  - If the feed is missing or failing, every screen says so; nothing is estimated.
+- **Passcode:** when `HQ_PASSCODE` is set, every page and data route needs it (`src/proxy.ts`).
+  The cookie is an HMAC, not the passcode; changing the passcode signs everyone out. Wrong tries
+  are throttled.
 
 ## Working
 

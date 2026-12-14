@@ -17,6 +17,8 @@ export type Panel =
   | { type: "directory" }
   | { type: "settings" }
   | { type: "controls" }
+  | { type: "fiber"; ref: string; wsId: string }
+  | { type: "fiber-person"; id: string }
   | null;
 
 export interface TeleportRequest {
@@ -41,6 +43,8 @@ interface WorldStore {
   cameraMode: CameraMode;
   /** Department the player is currently standing in (null = corridor). */
   currentDepartmentId: string | null;
+  /** Name of where the player is standing (room, warehouse floor, outside). */
+  currentPlace: string;
   /** Interactable currently targeted by proximity/aim. */
   targetId: string | null;
   /** Interactable under the mouse cursor (third-person / bird's-eye). */
@@ -59,6 +63,7 @@ interface WorldStore {
   setCameraMode: (m: CameraMode) => void;
   cycleCamera: () => void;
   setCurrentDepartment: (id: string | null) => void;
+  setCurrentPlace: (name: string) => void;
   setTarget: (id: string | null) => void;
   setHover: (id: string | null) => void;
   openPanel: (p: Panel) => void;
@@ -77,6 +82,7 @@ let navSeq = 0;
 export const useWorld = create<WorldStore>()((set, get) => ({
   cameraMode: "third",
   currentDepartmentId: null,
+  currentPlace: "Main corridor",
   targetId: null,
   hoverId: null,
   panel: null,
@@ -93,6 +99,7 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     const i = order.indexOf(get().cameraMode);
     set({ cameraMode: order[(i + 1) % order.length] });
   },
+  setCurrentPlace: (currentPlace) => set({ currentPlace }),
   setCurrentDepartment: (currentDepartmentId) => set({ currentDepartmentId }),
   setTarget: (targetId) => set({ targetId }),
   setHover: (hoverId) => set({ hoverId }),

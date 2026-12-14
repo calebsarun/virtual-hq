@@ -15,6 +15,7 @@ import { Sky } from "./Sky";
 import { Effects, StudioEnvironment } from "./Effects";
 import { NavMarker } from "./NavMarker";
 import { Props } from "./Props";
+import { FiberWorld } from "./FiberWorld";
 import { Workstations } from "./Workstations";
 
 const QUALITY = {
@@ -160,6 +161,7 @@ export function Scene() {
           {graphics !== "performance" && <StudioEnvironment />}
           <Building />
           <Workstations />
+          <FiberWorld />
           <Props />
         </Suspense>
         <NavMarker />

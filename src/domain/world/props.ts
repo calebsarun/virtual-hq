@@ -14,7 +14,7 @@ const PLANT_HALF = 0.35;
 export function buildProps(layout: WorldLayout): PropDef[] {
   const out: PropDef[] = [];
   for (const d of layout.departments) {
-    if (d.status !== "operational") continue;
+    if (d.status !== "operational" || d.walls === false || d.buildingId !== "hq") continue;
     const inset = 1.1;
     const corners = [
       [d.rect.minX + inset, d.rect.minZ + inset],
@@ -24,8 +24,8 @@ export function buildProps(layout: WorldLayout): PropDef[] {
     ];
     corners.forEach(([x, z], i) => out.push({ id: `${d.id}.plant.${i}`, kind: "plant", x, z, scale: 1 + (i % 2) * 0.15 }));
   }
-  const b = layout.bounds;
-  for (const [i, x] of [b.minX + 1.1, b.maxX - 1.1].entries()) {
+  const b = layout.buildings.find((x) => x.id === "hq")!.bounds;
+  for (const [i, x] of [b.minX + 1.1].entries()) {
     for (const [j, z] of [-2.6, 2.6].entries()) out.push({ id: `corridor.plant.${i}${j}`, kind: "plant", x, z, scale: 1.2 });
   }
   return out;

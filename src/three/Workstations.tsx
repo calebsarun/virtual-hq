@@ -9,12 +9,14 @@ import { useSettings } from "@/state/settings-store";
 import { useWorld } from "@/state/world-store";
 import { walkToInteract } from "@/ui/actions";
 import { FONT_REGULAR, FONT_SEMIBOLD } from "./fonts";
+import { DataConsole, useRecruiterSeat } from "./FiberWorld";
 import { geometries, materials } from "./materials";
 
 const highlightMat = new THREE.MeshBasicMaterial({ color: "#d4b26a", transparent: true, opacity: 0.85 });
 const ringGeo = new THREE.RingGeometry(0.92, 1, 64);
 /** Status lamp colour for a workstation with no agent assigned. */
 const unassignedLamp = new THREE.MeshStandardMaterial({ color: "#55555b", emissive: "#55555b", emissiveIntensity: 0.6 });
+const seatedLamp = new THREE.MeshStandardMaterial({ color: "#4ade80", emissive: "#4ade80", emissiveIntensity: 1 });
 
 function useInteractHandlers(id: string) {
   const setHover = useWorld((s) => s.setHover);
@@ -44,6 +46,10 @@ function useInteractHandlers(id: string) {
 }
 
 function Desk({ ws }: { ws: WorkstationDef }) {
+  const seat = useRecruiterSeat(ws);
+  const title = seat ? seat.value : ws.label;
+  const sub = seat ? seat.caption : "NO AGENT ASSIGNED";
+  const lamp = seat && seat.value !== "No recruiter" && seat.value !== "—" ? seatedLamp : unassignedLamp;
   return (
     <group>
       {/* Desk top and legs */}
@@ -61,13 +67,13 @@ function Desk({ ws }: { ws: WorkstationDef }) {
       <mesh geometry={geometries.box} material={materials.deskLeg} position={[0, 0.85, -0.3]} scale={[0.06, 0.2, 0.04]} />
       {/* Screen label */}
       <Text font={FONT_SEMIBOLD} position={[-0.42, 1.16, -0.25]} rotation={[0, 0.12, 0]} fontSize={0.045} maxWidth={0.66} color="#e7e1d5" anchorX="center">
-        {ws.label}
+        {title}
       </Text>
-      <Text font={FONT_REGULAR} position={[-0.42, 1.02, -0.25]} rotation={[0, 0.12, 0]} fontSize={0.032} color="#8a8780" anchorX="center">
-        NO AGENT ASSIGNED
+      <Text font={FONT_REGULAR} position={[-0.42, 1.02, -0.25]} rotation={[0, 0.12, 0]} fontSize={0.032} maxWidth={0.7} color="#8a8780" anchorX="center">
+        {sub}
       </Text>
       {/* Status lamp */}
-      <mesh position={[0.78, 0.79, 0.3]} material={unassignedLamp}>
+      <mesh position={[0.78, 0.79, 0.3]} material={lamp}>
         <sphereGeometry args={[0.025, 12, 12]} />
       </mesh>
       {/* Chair */}
@@ -139,16 +145,17 @@ const Workstation = memo(function Workstation({ dept, ws }: { dept: DepartmentDe
   const handlers = useInteractHandlers(ws.id);
   const highlighted = useWorld((s) => s.targetId === ws.id || s.hoverId === ws.id);
   const indicators = useSettings((s) => s.showInteractionIndicators);
-  const ringR = ws.kind === "command-console" ? 2.2 : ws.kind === "desk" ? 1.15 : 0.7;
+  const ringR = ws.kind === "command-console" ? 2.2 : ws.kind === "desk" || ws.kind === "data-console" ? 1.15 : 0.7;
   return (
     <group position={[p.x, 0, p.z]} rotation={[0, p.rotation, 0]} {...handlers}>
       {ws.kind === "desk" && <Desk ws={ws} />}
       {ws.kind === "command-console" && <CommandConsole />}
       {ws.kind === "department-console" && <DepartmentConsole dept={dept} />}
+      {ws.kind === "data-console" && <DataConsole ws={ws} />}
       {highlighted && indicators && (
         <>
           <mesh geometry={ringGeo} material={highlightMat} rotation-x={-Math.PI / 2} position-y={0.02} scale={ringR} />
-          <Billboard position={[0, ws.kind === "command-console" ? 2.6 : 1.75, 0]}>
+          <Billboard position={[0, ws.kind === "command-console" ? 2.6 : ws.kind === "data-console" ? 2.35 : 1.75, 0]}>
             <Text font={FONT_SEMIBOLD} fontSize={0.13} color="#f6f0e3" outlineWidth={0.006} outlineColor="#000" anchorX="center">
               {ws.label}
             </Text>

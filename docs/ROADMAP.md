@@ -29,6 +29,11 @@ Folded into the phases above, in the order Mantis set:
 
 Rule kept throughout: agents only move or change status because a real task changed. No simulated activity.
 
+## Live businesses (14 Dec)
+
+1. Fiber Warehouse on the dashboard feed: **done**.
+2. TicketPalm warehouse on the Social database: next, needs a read-only database login (waiting on Mantis's OK).
+
 ## Phase 2 plan (next)
 
 1. Postgres schema + migrations (organizations, businesses, departments, workstations, users, roles).
