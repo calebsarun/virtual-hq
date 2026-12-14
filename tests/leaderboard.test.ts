@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaderboard, easternClock, formatLeaderboard, webhookBody } from "@/domain/leaderboard";
+import { buildLeaderboard, weekStart, easternClock, formatLeaderboard, webhookBody } from "@/domain/leaderboard";
 import type { FiberData } from "@/domain/fiber";
 
 const base = (sales: FiberData["sales"], people: FiberData["people"]): FiberData => ({
@@ -48,8 +48,14 @@ describe("leaderboard", () => {
     expect(text).toContain("🥇 Lamin: 3");
     expect(text).toContain("🥈 Ari: 1");
     expect(text).toContain("Bo (0), Ari (1)");
-    expect(text).toContain("This week: 10 sales");
+    expect(text).toContain("This week: 5 sales");
+    expect(text).toContain("This month: 5 sales");
     expect(text).not.toContain("Old");
+  });
+
+  it("starts weeks on Monday", () => {
+    expect(weekStart("2026-12-13")).toBe("2026-12-07");
+    expect(weekStart("2026-12-14")).toBe("2026-12-14");
   });
 
   it("says so when nobody sold", () => {

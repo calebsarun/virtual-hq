@@ -12,7 +12,7 @@ export const maxDuration = 60;
  * Not behind the HQ passcode (see src/proxy.ts); instead every call needs
  * `Authorization: Bearer <LEADERBOARD_TOKEN>`.
  *
- *   GET                    -> preview: the message and the numbers, nothing is posted
+ *   GET [?date=YYYY-MM-DD] -> preview: the message and the numbers, nothing is posted
  *   POST                   -> post to the chat now (for tests)
  *   POST ?scheduled=1      -> post only if it is the 9 PM hour in Eastern time and today's
  *                             board was not posted yet. A Render cron job calls this at both
@@ -34,12 +34,14 @@ function teamStages() {
   return raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : DEFAULT_TEAM_STAGES;
 }
 
-async function board() {
+async function board(day?: string) {
   const fiber = await getFiber();
   if (fiber.status !== "connected") {
     return { error: fiber.status === "error" ? fiber.error : "Fiber feed is not configured" } as const;
   }
-  const { date, hour } = easternClock();
+  const now = easternClock();
+  const date = day ?? now.date;
+  const hour = now.hour;
   const lb = buildLeaderboard(fiber.data, date, teamStages());
   return { lb, text: formatLeaderboard(lb), hour, fetchedAt: fiber.fetchedAt } as const;
 }
@@ -48,7 +50,8 @@ const noStore = { headers: { "cache-control": "no-store" } };
 
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Not allowed" }, { status: 401, ...noStore });
-  const b = await board();
+  const day = req.nextUrl.searchParams.get("date");
+  const b = await board(day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined);
   if ("error" in b) return NextResponse.json({ ok: false, error: b.error }, { status: 502, ...noStore });
   return NextResponse.json({ ok: true, preview: true, ...b }, noStore);
 }

@@ -50,7 +50,27 @@ export interface Leaderboard {
   month?: number;
 }
 
+/** Monday (YYYY-MM-DD) of the week that holds `date`. */
+export function weekStart(date: string) {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
 export function buildLeaderboard(data: FiberData, date: string, teamStages: string[] = DEFAULT_TEAM_STAGES): Leaderboard {
+  // Week and month totals come from the sales rows on Eastern dates. The feed's own summary
+  // uses the server's UTC day, which has already rolled over by 9 PM Eastern.
+  const monday = weekStart(date);
+  const monthStart = `${date.slice(0, 7)}-01`;
+  let week = 0;
+  let month = 0;
+  for (const s of data.sales) {
+    if (typeof s.date !== "string" || !isDeal(s)) continue;
+    const day = s.date.slice(0, 10);
+    if (day > date) continue;
+    if (day >= monday) week++;
+    if (day >= monthStart) month++;
+  }
   const counts = new Map<string, number>();
   for (const s of data.sales) {
     if (!s.rep || typeof s.date !== "string" || s.date.slice(0, 10) !== date || !isDeal(s)) continue;
@@ -65,14 +85,18 @@ export function buildLeaderboard(data: FiberData, date: string, teamStages: stri
   }
   const rows = [...counts.entries()].map(([name, sales]) => ({ name, sales })).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
   const sum = data.summary?.sales;
+  // The feed lists at most 200 sales, newest first; if the oldest one is still inside the
+  // month we can't be sure the month total is complete, so leave it out.
+  const oldest = data.sales.reduce<string | null>((m, s) => (typeof s.date === "string" && (!m || s.date < m) ? s.date.slice(0, 10) : m), null);
+  const capped = data.sales.length >= 200 && oldest !== null;
   return {
     date,
     total: rows.reduce((t, r) => t + r.sales, 0),
     rows,
     checkIn: rows.filter((r) => r.sales <= 1).sort((a, b) => a.sales - b.sales || a.name.localeCompare(b.name)),
     feedTodayDeals: sum?.today?.deals,
-    week: sum?.this_week?.deals,
-    month: sum?.this_month?.deals,
+    week: capped && oldest! >= monday ? undefined : week,
+    month: capped && oldest! >= monthStart ? undefined : month,
   };
 }
 
