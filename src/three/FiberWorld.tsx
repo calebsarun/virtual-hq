@@ -339,21 +339,8 @@ const fixtureMat = new THREE.MeshStandardMaterial({
   emissiveIntensity: 1.6,
 });
 function Structure() {
-  const cols = useRef<THREE.InstancedMesh>(null);
   const beams = useRef<THREE.InstancedMesh>(null);
   const lights = useRef<THREE.InstancedMesh>(null);
-  const b = FIBER_BUILDING.bounds;
-  const colSpots = useMemo(() => {
-    const out: Array<[number, number]> = [];
-    for (
-      let x = b.minX + 0.5;
-      x <= b.maxX - 0.4;
-      x += (b.maxX - b.minX - 0.9) / 5
-    ) {
-      out.push([x, b.minZ + 0.45]);
-    }
-    return out;
-  }, [b]);
   const fixtureSpots = useMemo(() => {
     const out: Array<[number, number, number]> = [];
     FIBER_STAGES.forEach((_, i) => {
@@ -367,27 +354,21 @@ function Structure() {
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
-    colSpots.forEach(([x, z], i) => cols.current?.setMatrixAt(i, m.compose(new THREE.Vector3(x, 3.5, z), q, new THREE.Vector3(0.35, 7, 0.35))));
     fixtureSpots.forEach(([x, z, len], i) => {
       const along = len > 20; // the long aisle fixture runs east-west
       // Glowing tube underneath, dark housing on top (so from the map they read as fittings, not white bars).
       lights.current?.setMatrixAt(i, m.compose(new THREE.Vector3(x, 5.56, z), q, along ? new THREE.Vector3(len, 0.05, 0.2) : new THREE.Vector3(0.2, 0.05, len)));
       beams.current?.setMatrixAt(i, m.compose(new THREE.Vector3(x, 5.64, z), q, along ? new THREE.Vector3(len + 0.1, 0.1, 0.34) : new THREE.Vector3(0.34, 0.1, len + 0.1)));
     });
-    for (const r of [cols, beams, lights]) {
+    for (const r of [beams, lights]) {
       if (!r.current) continue;
       r.current.instanceMatrix.needsUpdate = true;
       r.current.computeBoundingSphere();
     }
-  }, [colSpots, fixtureSpots]);
+  }, [fixtureSpots]);
   return (
     <>
-      <instancedMesh
-        ref={cols}
-        args={[geometries.box, steelMat, colSpots.length]}
-        castShadow
-        receiveShadow
-      />
+
       <instancedMesh
         ref={beams}
         args={[geometries.box, steelMat, fixtureSpots.length]}

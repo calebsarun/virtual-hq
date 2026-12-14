@@ -204,7 +204,7 @@ function MapLabels() {
           // Warehouse zones: name along the zone's top edge, clear of desks and people.
           if (dept.id === "fiber-pipeline") return null; // the lane signs say it
           return (
-            <group key={dept.id} position={[c.x, 0.2, dept.rect.minZ + 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
+            <group key={dept.id} position={[c.x, 0.2, dept.id === "fiber-lobby" ? dept.rect.maxZ - 0.9 : dept.rect.minZ + 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
               <Text font={FONT_SEMIBOLD} fontSize={0.75} letterSpacing={0.1} color="#f5efe2" anchorX="center" anchorY="middle" outlineWidth={0.02} outlineColor="#000" renderOrder={10} material-depthTest={false}>
                 {dept.name.toUpperCase()}
               </Text>

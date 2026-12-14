@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { input, installInput } from "@/lib/input";
-import { birdView } from "@/state/player";
+import { birdView, player } from "@/state/player";
 import { useSettings } from "@/state/settings-store";
 import { useWorld } from "@/state/world-store";
 import { openInteractable } from "@/ui/actions";
@@ -136,6 +136,44 @@ function AutoQuality() {
   );
 }
 
+/**
+ * When nobody has touched the mouse or keyboard for a while (and the character isn't walking
+ * a route), draw at 30 frames a second instead of the screen's full rate: the world still
+ * moves, at about half the CPU/GPU cost.
+ */
+function IdleThrottle({ active }: { active: boolean }) {
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => invalidate(), 1000 / 30);
+    return () => clearInterval(id);
+  }, [active, invalidate]);
+  return null;
+}
+
+function useIdle(ms = 15000) {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let last = performance.now();
+    const poke = () => {
+      last = performance.now();
+      setIdle(false);
+    };
+    const evs = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+    evs.forEach((e) => window.addEventListener(e, poke, { passive: true }));
+    const id = setInterval(() => {
+      const walking = !!useWorld.getState().navGoal && player.speed > 0.05;
+      if (walking) last = performance.now();
+      setIdle(performance.now() - last > ms);
+    }, 1000);
+    return () => {
+      evs.forEach((e) => window.removeEventListener(e, poke));
+      clearInterval(id);
+    };
+  }, [ms]);
+  return idle;
+}
+
 /** Stops redrawing while the app is in the background, so it doesn't use battery. */
 function useBackgroundPause() {
   const [paused, setPaused] = useState(false);
@@ -162,6 +200,7 @@ function useBackgroundPause() {
 export function Scene() {
   const graphics = useSettings((s) => s.graphics);
   const paused = useBackgroundPause();
+  const idle = useIdle();
   const q = QUALITY[graphics];
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -239,7 +278,7 @@ export function Scene() {
         key={graphics}
         shadows={q.shadows}
         dpr={q.dpr}
-        frameloop={paused ? "demand" : "always"}
+        frameloop={paused || idle ? "demand" : "always"}
         camera={{ fov: useSettings.getState().fov, near: 0.05, far: 700, position: [0, 6, 10] }}
         gl={{ antialias: graphics === "performance", powerPreference: "high-performance" }}
         onCreated={({ gl, scene }) => {
@@ -257,7 +296,8 @@ export function Scene() {
         <Sky />
         <Lights shadows={q.shadows} mapSize={q.shadowMap} />
         <ShadowBaker />
-        <AutoQuality />
+        <IdleThrottle active={idle && !paused} />
+        {!idle && !paused && <AutoQuality />}
         <Suspense fallback={null}>
           {graphics !== "performance" && <StudioEnvironment />}
           <Building />
