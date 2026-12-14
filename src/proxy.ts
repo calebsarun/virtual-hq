@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, isValidSession } from "@/server/auth";
 
 /** Paths that must work before signing in (the login screen, app icons, health check). */
-const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/api\/health$/, /^\/manifest\.webmanifest$/, /^\/icons\//, /^\/fonts\//, /^\/apple-icon/, /^\/icon\.svg$/, /^\/favicon/];
+const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/api\/health$/, /^\/api\/leaderboard$/, /^\/manifest\.webmanifest$/, /^\/icons\//, /^\/fonts\//, /^\/apple-icon/, /^\/icon\.svg$/, /^\/favicon/];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

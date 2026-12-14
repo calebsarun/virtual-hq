@@ -1,0 +1,124 @@
+/**
+ * Daily team sales leaderboard built from the fiber dashboard feed. Pure functions only:
+ * every number comes straight from the feed's sales list; nothing is estimated.
+ */
+import type { FiberData, FiberSale } from "@/domain/fiber";
+
+export const LEADERBOARD_TZ = "America/New_York";
+
+/** Stages that count as "on the team" for the leaderboard (people in them show up even with 0 sales). */
+export const DEFAULT_TEAM_STAGES = ["onboard", "train", "flyout", "maintain"];
+
+/** Calendar date (YYYY-MM-DD) and hour (0-23) in Eastern time for an instant. */
+export function easternClock(at: Date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: LEADERBOARD_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(at);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) };
+}
+
+/**
+ * Same rule the feed uses for its own "deals" totals: `n` is +1 for a sale and -1 for a
+ * clawback, and rows with status "Cancelled" don't count.
+ */
+function isDeal(s: FiberSale) {
+  if (typeof s.n === "number" && s.n <= 0) return false;
+  return !/^cancel/i.test(s.status ?? "");
+}
+
+export interface LeaderboardRow {
+  name: string;
+  sales: number;
+}
+
+export interface Leaderboard {
+  date: string;
+  total: number;
+  /** Everyone on the team plus anyone who sold today, most sales first. */
+  rows: LeaderboardRow[];
+  /** People with 0 or 1 sales today (the "check in on" list). */
+  checkIn: LeaderboardRow[];
+  /** The feed's own count for today, for cross-checking. */
+  feedTodayDeals?: number;
+  week?: number;
+  month?: number;
+}
+
+export function buildLeaderboard(data: FiberData, date: string, teamStages: string[] = DEFAULT_TEAM_STAGES): Leaderboard {
+  const counts = new Map<string, number>();
+  for (const s of data.sales) {
+    if (!s.rep || typeof s.date !== "string" || s.date.slice(0, 10) !== date || !isDeal(s)) continue;
+    const name = s.rep.trim();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const stages = new Set(teamStages);
+  for (const p of data.people) {
+    if (!p.name || !stages.has(String(p.stage))) continue;
+    const name = p.name.trim();
+    if (!counts.has(name)) counts.set(name, 0);
+  }
+  const rows = [...counts.entries()].map(([name, sales]) => ({ name, sales })).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
+  const sum = data.summary?.sales;
+  return {
+    date,
+    total: rows.reduce((t, r) => t + r.sales, 0),
+    rows,
+    checkIn: rows.filter((r) => r.sales <= 1).sort((a, b) => a.sales - b.sales || a.name.localeCompare(b.name)),
+    feedTodayDeals: sum?.today?.deals,
+    week: sum?.this_week?.deals,
+    month: sum?.this_month?.deals,
+  };
+}
+
+const MEDALS = ["🥇", "🥈", "🥉"];
+const MAX_CHARS = 1900; // Discord allows 2000 per message
+
+function prettyDate(date: string) {
+  const d = new Date(`${date}T12:00:00Z`);
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function plural(n: number) {
+  return `${n} sale${n === 1 ? "" : "s"}`;
+}
+
+/** The chat message. Plain text with light Discord/Slack-friendly markdown. */
+export function formatLeaderboard(lb: Leaderboard) {
+  const lines: string[] = [];
+  lines.push(`🏆 **Sales Leaderboard · ${prettyDate(lb.date)}**`);
+  lines.push(`Team today: **${plural(lb.total)}**`);
+  lines.push("");
+  const sellers = lb.rows.filter((r) => r.sales > 0);
+  if (sellers.length === 0) {
+    lines.push("No sales logged today.");
+  } else {
+    sellers.forEach((r, i) => lines.push(`${MEDALS[i] ?? `${i + 1}.`} ${r.name}: ${r.sales}`));
+  }
+  if (lb.checkIn.length) {
+    lines.push("");
+    lines.push("📞 **Check in (0 to 1 sales today):**");
+    lines.push(lb.checkIn.map((r) => `${r.name} (${r.sales})`).join(", "));
+  }
+  const extra: string[] = [];
+  if (typeof lb.week === "number") extra.push(`This week: ${plural(lb.week)}`);
+  if (typeof lb.month === "number") extra.push(`This month: ${plural(lb.month)}`);
+  if (extra.length) {
+    lines.push("");
+    lines.push(extra.join(" · "));
+  }
+  let text = lines.join("\n");
+  if (text.length > MAX_CHARS) text = `${text.slice(0, MAX_CHARS - 1)}…`;
+  return text;
+}
+
+/** Request body for a chat webhook (Discord by default, Slack if the link is a Slack one). */
+export function webhookBody(url: string, text: string) {
+  if (/hooks\.slack\.com/.test(url)) return { text };
+  return { content: text, allowed_mentions: { parse: [] as string[] } };
+}
