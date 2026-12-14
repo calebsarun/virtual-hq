@@ -9,6 +9,7 @@ const base = (sales: FiberData["sales"], people: FiberData["people"]): FiberData
   sales,
   payouts: {},
   calls: [],
+  leaders: [] as unknown as FiberData["leaders"],
 });
 
 const data = base(
