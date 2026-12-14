@@ -3,19 +3,20 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { WORLD } from "@/domain/world";
+import { noiseTexture } from "./textures";
 
 /**
  * Campus grounds: lawn, a stone walkway between the buildings, clipped hedges along the
  * facades and trees around the edge. Purely visual and placed deterministically, so it
  * never moves between visits. Kept outside the walkable footprint where it would block.
  */
-const lawn = new THREE.MeshStandardMaterial({ color: "#2f4a2b", roughness: 0.95 });
-const stone = new THREE.MeshStandardMaterial({ color: "#8c857a", roughness: 0.8 });
+const lawn = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95, map: noiseTexture("#2f4a2b", "#3a5a33", 0.5, 60) });
+const stone = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.8, map: noiseTexture("#8c857a", "#9a9387", 0.35, 6) });
 const hedgeMat = new THREE.MeshStandardMaterial({ color: "#244a2a", roughness: 0.9 });
 const trunkMat = new THREE.MeshStandardMaterial({ color: "#4a3626", roughness: 0.9 });
 const leafMats = ["#2c5a34", "#35663a", "#3f6f3a", "#2a4f33"].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true }));
-const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 2.2, 8);
-trunkGeo.translate(0, 1.1, 0);
+const trunkGeo = new THREE.CylinderGeometry(0.13, 0.2, 3.2, 8);
+trunkGeo.translate(0, 1.6, 0);
 const crownGeo = new THREE.IcosahedronGeometry(1.4, 1);
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
@@ -42,7 +43,10 @@ function Trees({ spots }: { spots: Array<{ x: number; z: number; s: number; v: n
       spots.forEach((t, i) => {
         if (t.v !== k) return;
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i);
-        m.compose(new THREE.Vector3(t.x, 2.6 * t.s + 0.6, t.z), q, new THREE.Vector3(t.s, t.s * 1.15, t.s));
+        // Two-tier crown: a broad lower mass and a smaller top, so trees read as trees.
+        m.compose(new THREE.Vector3(t.x, 2.7 * t.s + 0.5, t.z), q, new THREE.Vector3(t.s * 1.15, t.s, t.s * 1.15));
+        mesh.setMatrixAt(n++, m);
+        m.compose(new THREE.Vector3(t.x + 0.2 * t.s, 4.0 * t.s + 0.5, t.z - 0.15 * t.s), q, new THREE.Vector3(t.s * 0.72, t.s * 0.8, t.s * 0.72));
         mesh.setMatrixAt(n++, m);
       });
       mesh.count = n;
@@ -58,7 +62,7 @@ function Trees({ spots }: { spots: Array<{ x: number; z: number; s: number; v: n
           ref={(r) => {
             crowns.current[k] = r;
           }}
-          args={[crownGeo, mat, spots.length]}
+          args={[crownGeo, mat, spots.length * 2]}
           castShadow
         />
       ))}

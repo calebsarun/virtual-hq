@@ -40,6 +40,7 @@ const teleport = (x, z, yaw = 0) => page.evaluate(([x, z, yaw]) => window.__VHQ_
 await page.addInitScript(() => {
   if (!sessionStorage.getItem("vhq.e2e")) {
     sessionStorage.setItem("vhq.e2e", "1");
+    localStorage.setItem("vhq.noAutoQuality", "1");
     localStorage.setItem("vhq.settings.v1", JSON.stringify({ state: { graphics: "performance" }, version: 0 }));
   }
 });
@@ -257,6 +258,14 @@ await page.keyboard.press("1");
 await teleport(0, -6, 0);
 await page.waitForTimeout(4000);
 await page.screenshot({ path: `${shots}/12-balanced-first-person-command.png` });
+await page.keyboard.press("2");
+await teleport(80, -2, 0);
+await page.waitForTimeout(5000);
+await page.screenshot({ path: `${shots}/20-balanced-warehouse.png` });
+await page.keyboard.press("3");
+await page.waitForTimeout(4000);
+await page.screenshot({ path: `${shots}/21-balanced-warehouse-map.png` });
+await page.keyboard.press("2");
 
 const health = await page.evaluate(() => fetch("/api/health").then((r) => r.json()));
 check("health API responds honestly", health.status === "ok" && health.services.ai === "not_configured", JSON.stringify(health.services));

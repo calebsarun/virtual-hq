@@ -33,7 +33,7 @@ export function Effects({ quality }: { quality: GraphicsQuality }) {
   const high = quality === "high";
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <N8AO aoRadius={1.1} distanceFalloff={0.6} intensity={high ? 2.4 : 2} quality={high ? "high" : "medium"} halfRes={!high} />
+      <N8AO aoRadius={1.1} distanceFalloff={0.6} intensity={high ? 2.4 : 2} quality={high ? "medium" : "performance"} halfRes />
       <Bloom mipmapBlur intensity={high ? 0.55 : 0.4} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
       <Vignette offset={0.32} darkness={0.55} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />

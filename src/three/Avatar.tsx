@@ -98,23 +98,23 @@ export function Avatar() {
       <group ref={torso}>
         {/* Legs (pivot at hips) */}
         <group ref={lLeg} position={[-0.1, 0.92, 0]}>
-          <mesh material={mats.body} position={[0, -0.42, 0]} castShadow>
+          <mesh material={mats.body} position={[0, -0.42, 0]}>
             <capsuleGeometry args={[0.075, 0.68, 6, 12]} />
           </mesh>
-          <mesh material={mats.dark} position={[0, -0.88, -0.05]} castShadow>
+          <mesh material={mats.dark} position={[0, -0.88, -0.05]}>
             <boxGeometry args={[0.12, 0.07, 0.26]} />
           </mesh>
         </group>
         <group ref={rLeg} position={[0.1, 0.92, 0]}>
-          <mesh material={mats.body} position={[0, -0.42, 0]} castShadow>
+          <mesh material={mats.body} position={[0, -0.42, 0]}>
             <capsuleGeometry args={[0.075, 0.68, 6, 12]} />
           </mesh>
-          <mesh material={mats.dark} position={[0, -0.88, -0.05]} castShadow>
+          <mesh material={mats.dark} position={[0, -0.88, -0.05]}>
             <boxGeometry args={[0.12, 0.07, 0.26]} />
           </mesh>
         </group>
         {/* Torso */}
-        <mesh material={mats.body} position={[0, 1.22, 0]} castShadow>
+        <mesh material={mats.body} position={[0, 1.22, 0]}>
           <capsuleGeometry args={[0.19, 0.38, 6, 16]} />
         </mesh>
         <mesh material={mats.accent} position={[0, 1.36, -0.17]}>
@@ -122,7 +122,7 @@ export function Avatar() {
         </mesh>
         {/* Arms (pivot at shoulders) */}
         <group ref={lArm} position={[-0.27, 1.43, 0]}>
-          <mesh material={mats.body} position={[0, -0.3, 0]} castShadow>
+          <mesh material={mats.body} position={[0, -0.3, 0]}>
             <capsuleGeometry args={[0.058, 0.5, 6, 12]} />
           </mesh>
           <mesh material={mats.skin} position={[0, -0.62, 0]}>
@@ -130,7 +130,7 @@ export function Avatar() {
           </mesh>
         </group>
         <group ref={rArm} position={[0.27, 1.43, 0]}>
-          <mesh material={mats.body} position={[0, -0.3, 0]} castShadow>
+          <mesh material={mats.body} position={[0, -0.3, 0]}>
             <capsuleGeometry args={[0.058, 0.5, 6, 12]} />
           </mesh>
           <mesh material={mats.skin} position={[0, -0.62, 0]}>
@@ -141,13 +141,18 @@ export function Avatar() {
         <mesh material={mats.skin} position={[0, 1.55, 0]}>
           <cylinderGeometry args={[0.05, 0.06, 0.08, 12]} />
         </mesh>
-        <mesh material={mats.skin} position={[0, 1.68, 0]} castShadow>
+        <mesh material={mats.skin} position={[0, 1.68, 0]}>
           <sphereGeometry args={[0.12, 24, 24]} />
         </mesh>
         <mesh material={mats.dark} position={[0, 1.71, -0.085]}>
           <boxGeometry args={[0.17, 0.045, 0.06]} />
         </mesh>
       </group>
+      {/* Soft contact shadow (shadows are baked once, so moving things use a blob) */}
+      <mesh rotation-x={-Math.PI / 2} position-y={0.01} renderOrder={1}>
+        <circleGeometry args={[0.42, 24]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
+      </mesh>
       <mesh ref={marker} material={mats.marker} rotation-x={Math.PI}>
         <coneGeometry args={[0.35, 0.7, 4]} />
       </mesh>

@@ -103,7 +103,23 @@ function grid(rect: { minX: number; maxX: number; minZ: number; maxZ: number }, 
   return { x: x0 + (k % cols) * spacing, z };
 }
 
-export const LANE_SPACING = 1.1;
+export const LANE_SPACING = 1.3;
+
+/** Spots for n people centred in a lane (leaving the far end for the lane's floor marker). */
+function laneSpot(i: number, k: number, n: number) {
+  const r = laneRect(i);
+  const usable = { minX: r.minX, maxX: r.maxX, minZ: r.minZ + 3.2, maxZ: r.maxZ - 0.6 };
+  const cols = Math.max(1, Math.floor((usable.maxX - usable.minX - 0.8) / LANE_SPACING));
+  const rows = Math.ceil(n / cols);
+  const maxRows = Math.max(1, Math.floor((usable.maxZ - usable.minZ) / LANE_SPACING) + 1);
+  const cz = (usable.minZ + usable.maxZ) / 2;
+  const front = Math.min(usable.maxZ, cz + ((Math.min(rows, maxRows) - 1) * LANE_SPACING) / 2);
+  const row = Math.floor(k / cols);
+  // Last (partial) row is centred too.
+  const inRow = row === rows - 1 ? n - row * cols : cols;
+  const x0 = (r.minX + r.maxX) / 2 - ((inRow - 1) * LANE_SPACING) / 2;
+  return { x: x0 + (k % cols) * LANE_SPACING, z: front - row * LANE_SPACING };
+}
 
 export function buildRoster(layout: WorldLayout, d: FiberData, now = Date.now()): RosterEntry[] {
   const out: RosterEntry[] = [];
@@ -162,9 +178,11 @@ export function buildRoster(layout: WorldLayout, d: FiberData, now = Date.now())
   // Everyone else stands in the lane for their stage (or on the bench).
   const bench = layout.departments.find((x) => x.id === "fiber-bench")!;
   const laneCount = new Map<string, number>();
+  const laneTotal = new Map<string, number>();
   const rest = d.people
     .filter((p) => !seen.has(String(p.id)))
     .sort((a, b) => (a.days_quiet ?? 9999) - (b.days_quiet ?? 9999) || a.name.localeCompare(b.name) || String(a.id).localeCompare(String(b.id)));
+  for (const p of rest) laneTotal.set(p.stage, (laneTotal.get(p.stage) ?? 0) + 1);
   for (const p of rest) {
     const id = String(p.id);
     if (seen.has(id)) continue;
@@ -172,7 +190,7 @@ export function buildRoster(layout: WorldLayout, d: FiberData, now = Date.now())
     const lane = FIBER_STAGES.findIndex((s) => s.key === p.stage);
     const k = laneCount.get(lane < 0 ? "bench" : p.stage) ?? 0;
     laneCount.set(lane < 0 ? "bench" : p.stage, k + 1);
-    const spot = lane >= 0 ? grid(laneRect(lane), LANE_SPACING, k) : grid(bench.rect, 1.1, k, "minZ");
+    const spot = lane >= 0 ? laneSpot(lane, k, laneTotal.get(p.stage) ?? 1) : grid({ ...bench.rect, minZ: bench.rect.minZ + 1.4 }, 1.1, k, "minZ");
     const pipeline = layout.departments.find((x) => x.id === "fiber-pipeline")!;
     out.push({
       key: key(id), source: "fiber-dashboard", sourceId: id, kind: "human", role: p.role === "recruiter" ? "recruiter" : "rep", name: p.name,

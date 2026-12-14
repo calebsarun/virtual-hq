@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { startFiberPolling, useFiber } from "@/state/fiber-store";
 import { npcPos } from "@/state/workforce";
+import { sceneRefs } from "@/three/scene-refs";
 import { player } from "@/state/player";
 import { useWorld } from "@/state/world-store";
 import { walkToInteract, walkToPerson } from "./actions";
@@ -48,7 +49,7 @@ export function HeadquartersApp() {
 
   // Read-only debug handle used by the automated browser tests.
   useEffect(() => {
-    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld, walkToInteract, walkToPerson, fiber: useFiber, npcCount: () => npcPos.size };
+    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld, walkToInteract, walkToPerson, fiber: useFiber, npcCount: () => npcPos.size, meshes: () => { const out: Record<string, number> = {}; sceneRefs.scene?.traverseVisible((o) => { const m = o as unknown as { isMesh?: boolean; geometry?: { type: string } }; if (m.isMesh) { const k = (o.constructor as { name: string }).name + ":" + (m.geometry?.type ?? ""); out[k] = (out[k] ?? 0) + 1; } }); return out; }, stats: () => { const i = sceneRefs.gl?.info; return i ? { calls: i.render.calls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures, progs: i.programs?.length } : null; } };
     startFiberPolling();
   }, []);
 

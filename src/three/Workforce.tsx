@@ -2,14 +2,13 @@
 
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { RosterEntry, RosterStatus } from "@/domain/fiber-roster";
 import { findPath, type Vec2 } from "@/domain/world";
 import { useFiber } from "@/state/fiber-store";
 import { navGrid } from "@/state/nav";
 import { player } from "@/state/player";
-import { useSettings } from "@/state/settings-store";
 import { useWorld } from "@/state/world-store";
 import { npcPos, personTarget } from "@/state/workforce";
 import { locatePerson, walkToPerson } from "@/ui/actions";
@@ -53,45 +52,21 @@ function rng(seed: number) {
   };
 }
 
-const matCache = new Map<string, THREE.MeshStandardMaterial>();
-function mat(color: string, emissive = 0) {
-  const k = `${color}:${emissive}`;
-  let m = matCache.get(k);
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.05, emissive: emissive ? color : "#000", emissiveIntensity: emissive });
-    matCache.set(k, m);
-  }
-  return m;
-}
 const G = {
-  leg: new THREE.CapsuleGeometry(0.075, 0.68, 4, 10),
+  leg: new THREE.CapsuleGeometry(0.075, 0.68, 2, 8),
   shoe: new THREE.BoxGeometry(0.12, 0.07, 0.26),
-  torso: new THREE.CapsuleGeometry(0.19, 0.38, 4, 14),
+  torso: new THREE.CapsuleGeometry(0.19, 0.38, 3, 12),
   lapel: new THREE.BoxGeometry(0.12, 0.34, 0.02),
-  arm: new THREE.CapsuleGeometry(0.058, 0.5, 4, 10),
-  hand: new THREE.SphereGeometry(0.055, 10, 10),
+  arm: new THREE.CapsuleGeometry(0.058, 0.5, 2, 8),
+  hand: new THREE.SphereGeometry(0.055, 6, 5),
   neck: new THREE.CylinderGeometry(0.05, 0.06, 0.08, 10),
-  head: new THREE.SphereGeometry(0.12, 18, 18),
+  head: new THREE.SphereGeometry(0.12, 12, 10),
   lanyard: new THREE.TorusGeometry(0.13, 0.008, 4, 20, Math.PI),
   badge: new THREE.BoxGeometry(0.06, 0.08, 0.01),
   ring: new THREE.RingGeometry(0.3, 0.38, 32),
   beacon: new THREE.CylinderGeometry(0.45, 0.45, 12, 24, 1, true),
 };
 const beaconMat = new THREE.MeshBasicMaterial({ color: "#f5d78a", transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
-
-function look(e: RosterEntry) {
-  const h = hash(e.key);
-  const outfit = e.role === "leader" ? "#232326" : OUTFITS[h % OUTFITS.length];
-  return {
-    outfit: mat(outfit),
-    trousers: mat(TROUSERS[(h >>> 4) % TROUSERS.length]),
-    shirt: mat(SHIRTS[(h >>> 8) % SHIRTS.length]),
-    style: e.role === "leader" ? 0 : (h >>> 12) % 3, // 0 blazer, 1 sweater, 2 shirt + vest
-    accent: mat(ROLE_ACCENT[e.role], 0.4),
-    head: mat(HEAD),
-    shoes: mat("#141414"),
-  };
-}
 
 // ---------- Ambient behaviour ----------
 
@@ -112,7 +87,6 @@ interface Sim {
   rand: () => number;
   phase: number;
   sit: number;
-  refs: Partial<Record<"root" | "body" | "lLeg" | "rLeg" | "lArm" | "rArm" | "label" | "beacon", THREE.Object3D>>;
 }
 
 const WALK_SPEED = 1.25;
@@ -161,96 +135,186 @@ function startWalk(sim: Sim, to: Vec2) {
   return true;
 }
 
-// ---------- Rendering ----------
+// ---------- Rendering: every body part of every person is one instanced draw ----------
 
-const Character = memo(function Character({ e, sim, shadows }: { e: RosterEntry; sim: Sim; shadows: boolean }) {
-  const L = useMemo(() => look(e), [e]);
-  const setHover = useFiber((s) => s.setHoverPersonId);
-  const reg = (k: keyof Sim["refs"]) => (o: THREE.Object3D | null) => {
-    if (o) sim.refs[k] = o;
-  };
-  const ring = useMemo(() => new THREE.MeshBasicMaterial({ color: STATUS_COLOR[e.status.tone], transparent: true, opacity: 0.9 }), [e.status.tone]);
-  useEffect(() => () => ring.dispose(), [ring]);
+const SCALE = 1.08;
+const BLOB = new THREE.CircleGeometry(0.42, 24);
+const blobMat = new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.28, depthWrite: false });
+const ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false });
+const partMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.05 });
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
-  const onClick = (ev: ThreeEvent<MouseEvent>) => {
-    ev.stopPropagation();
-    if (ev.delta > 5 || document.pointerLockElement) return;
-    if (useWorld.getState().cameraMode === "bird") useWorld.getState().openPanel({ type: "person", key: e.key });
-    else walkToPerson(e.key);
-  };
+type PartKey = "leg" | "shoe" | "torso" | "vest" | "lapel" | "arm" | "hand" | "neck" | "head" | "badge" | "lanyard" | "ring" | "blob";
+const PARTS: Array<{ k: PartKey; geo: THREE.BufferGeometry; per: 1 | 2; mat: THREE.Material; shadow?: boolean; pick?: boolean }> = [
+  { k: "blob", geo: BLOB, per: 1, mat: blobMat },
+  { k: "ring", geo: G.ring, per: 1, mat: ringMat },
+  { k: "leg", geo: G.leg, per: 2, mat: partMat, pick: true },
+  { k: "shoe", geo: G.shoe, per: 2, mat: partMat },
+  { k: "torso", geo: G.torso, per: 1, mat: partMat, pick: true },
+  { k: "vest", geo: G.torso, per: 1, mat: partMat },
+  { k: "lapel", geo: G.lapel, per: 1, mat: partMat },
+  { k: "arm", geo: G.arm, per: 2, mat: partMat, pick: true },
+  { k: "hand", geo: G.hand, per: 2, mat: partMat },
+  { k: "neck", geo: G.neck, per: 1, mat: partMat },
+  { k: "head", geo: G.head, per: 1, mat: partMat, pick: true },
+  { k: "badge", geo: G.badge, per: 1, mat: partMat },
+  { k: "lanyard", geo: G.lanyard, per: 1, mat: partMat },
+];
+
+function colors(e: RosterEntry) {
+  const h = hash(e.key);
+  const outfit = e.role === "leader" ? "#232326" : OUTFITS[h % OUTFITS.length];
+  const shirt = SHIRTS[(h >>> 8) % SHIRTS.length];
+  const style = e.role === "leader" ? 0 : (h >>> 12) % 3; // 0 blazer, 1 sweater, 2 shirt + vest
+  return {
+    style,
+    leg: TROUSERS[(h >>> 4) % TROUSERS.length],
+    shoe: "#141414",
+    torso: style === 2 ? shirt : outfit,
+    vest: outfit,
+    lapel: shirt,
+    arm: style === 2 ? shirt : outfit,
+    hand: HEAD,
+    neck: HEAD,
+    head: HEAD,
+    badge: ROLE_ACCENT[e.role],
+    lanyard: ROLE_ACCENT[e.role],
+    ring: STATUS_COLOR[e.status.tone],
+    blob: "#000000",
+  } as Record<PartKey, string> & { style: number };
+}
+
+// Scratch objects (no per-frame allocation).
+const mRoot = new THREE.Matrix4();
+const mBody = new THREE.Matrix4();
+const mLimb = new THREE.Matrix4();
+const mTmp = new THREE.Matrix4();
+const mOut = new THREE.Matrix4();
+const vPos = new THREE.Vector3();
+const qRot = new THREE.Quaternion();
+const eRot = new THREE.Euler();
+const vScl = new THREE.Vector3();
+
+function local(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  return mTmp.compose(vPos.set(x, y, z), qRot.setFromEuler(eRot.set(rx, ry, rz)), vScl.set(sx, sy, sz));
+}
+
+interface Pose {
+  x: number;
+  z: number;
+  yaw: number;
+  bodyY: number;
+  lLeg: number;
+  rLeg: number;
+  lArm: number;
+  rArm: number;
+  rArmZ: number;
+}
+
+function writeParts(meshes: Partial<Record<PartKey, THREE.InstancedMesh>>, i: number, p: Pose, style: number, role: RosterEntry["role"]) {
+  const set = (k: PartKey, idx: number, m: THREE.Matrix4) => meshes[k]?.setMatrixAt(idx, m);
+  mRoot.compose(vPos.set(p.x, 0, p.z), qRot.setFromEuler(eRot.set(0, p.yaw, 0)), vScl.set(SCALE, SCALE, SCALE));
+  set("blob", i, mOut.multiplyMatrices(mRoot, local(0, 0.008, 0, -Math.PI / 2)));
+  set("ring", i, mOut.multiplyMatrices(mRoot, local(0, 0.014, 0, -Math.PI / 2)));
+  mBody.multiplyMatrices(mRoot, local(0, p.bodyY, 0));
+  // Legs
+  [
+    [-0.1, p.lLeg],
+    [0.1, p.rLeg],
+  ].forEach(([x, a], s) => {
+    mLimb.multiplyMatrices(mBody, local(x, 0.92, 0, a));
+    set("leg", i * 2 + s, mOut.multiplyMatrices(mLimb, local(0, -0.42, 0)));
+    set("shoe", i * 2 + s, mOut.multiplyMatrices(mLimb, local(0, -0.88, -0.05)));
+  });
+  set("torso", i, mOut.multiplyMatrices(mBody, local(0, 1.22, 0)));
+  set("vest", i, style === 2 ? mOut.multiplyMatrices(mBody, local(0, 1.2, 0, 0, 0, 0, 1.07, 0.86, 1.07)) : ZERO);
+  set("lapel", i, style === 0 ? mOut.multiplyMatrices(mBody, local(0, 1.3, -0.17, 0.12)) : ZERO);
+  // Arms
+  [
+    [-0.27, p.lArm, 0],
+    [0.27, p.rArm, p.rArmZ],
+  ].forEach(([x, a, z], s) => {
+    mLimb.multiplyMatrices(mBody, local(x, 1.43, 0, a, 0, z));
+    set("arm", i * 2 + s, mOut.multiplyMatrices(mLimb, local(0, -0.3, 0)));
+    set("hand", i * 2 + s, mOut.multiplyMatrices(mLimb, local(0, -0.62, 0)));
+  });
+  set("neck", i, mOut.multiplyMatrices(mBody, local(0, 1.55, 0)));
+  set("head", i, mOut.multiplyMatrices(mBody, local(0, 1.68, 0)));
+  if (role === "leader") {
+    set("badge", i, mOut.multiplyMatrices(mBody, local(0.09, 1.36, -0.185, 0, 0, 0, 0.6, 0.4, 1)));
+    set("lanyard", i, ZERO);
+  } else {
+    set("badge", i, mOut.multiplyMatrices(mBody, local(0, 1.24, -0.2)));
+    set("lanyard", i, mOut.multiplyMatrices(mBody, local(0, 1.4, -0.12, 0.35, 0, Math.PI)));
+  }
+}
+
+/** Name tags: only for people close by, hovered or located (re-chosen a few times a second). */
+function Labels({ list }: { list: Array<{ e: RosterEntry; sim: Sim }> }) {
+  const [shown, setShown] = useState<string[]>([]);
+  const groups = useRef(new Map<string, THREE.Object3D>());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const mode = useWorld.getState().cameraMode;
+      const { hoverPersonId, highlight } = useFiber.getState();
+      const keys = new Set<string>();
+      if (hoverPersonId) keys.add(hoverPersonId);
+      if (highlight && highlight.until > Date.now()) keys.add(highlight.key);
+      if (mode !== "bird") {
+        list
+          .map(({ sim }) => ({ k: sim.key, d: Math.hypot(player.x - sim.x, player.z - sim.z) }))
+          .filter((x) => x.d < 6)
+          .sort((a, b) => a.d - b.d)
+          .slice(0, 6)
+          .forEach((x) => keys.add(x.k));
+      }
+      const next = [...keys].sort();
+      setShown((prev) => (prev.length === next.length && prev.every((k, i) => k === next[i]) ? prev : next));
+    }, 250);
+    return () => clearInterval(id);
+  }, [list]);
+  useFrame(() => {
+    for (const [k, g] of groups.current) {
+      const p = npcPos.get(k);
+      if (p) g.position.set(p.x, 2.15, p.z);
+    }
+  });
+  const byKey = new Map(list.map((x) => [x.e.key, x.e]));
   return (
-    <group
-      ref={reg("root")}
-      onClick={onClick}
-      onPointerOver={(ev) => {
-        ev.stopPropagation();
-        if (document.pointerLockElement) return;
-        setHover(e.key);
-        document.body.style.cursor = "pointer";
-      }}
-      onPointerOut={() => {
-        if (useFiber.getState().hoverPersonId === e.key) setHover(null);
-        document.body.style.cursor = "";
-      }}
-    >
-      {/* Status ring on the floor: the dashboard's real status */}
-      <mesh geometry={G.ring} material={ring} rotation-x={-Math.PI / 2} position-y={0.015} />
-      <group ref={reg("body")}>
-        <group ref={reg("lLeg")} position={[-0.1, 0.92, 0]}>
-          <mesh geometry={G.leg} material={L.trousers} position={[0, -0.42, 0]} castShadow={shadows} />
-          <mesh geometry={G.shoe} material={L.shoes} position={[0, -0.88, -0.05]} />
-        </group>
-        <group ref={reg("rLeg")} position={[0.1, 0.92, 0]}>
-          <mesh geometry={G.leg} material={L.trousers} position={[0, -0.42, 0]} castShadow={shadows} />
-          <mesh geometry={G.shoe} material={L.shoes} position={[0, -0.88, -0.05]} />
-        </group>
-        <mesh geometry={G.torso} material={L.style === 2 ? L.shirt : L.outfit} position={[0, 1.22, 0]} castShadow={shadows} />
-        {L.style === 0 && (
-          <mesh geometry={G.lapel} material={L.shirt} position={[0, 1.3, -0.17]} rotation-x={0.12} />
-        )}
-        {L.style === 2 && (
-          <mesh material={L.outfit} position={[0, 1.2, 0]} scale={[1.06, 0.8, 1.06]}>
-            <capsuleGeometry args={[0.19, 0.3, 4, 14]} />
-          </mesh>
-        )}
-        {/* Role marker: gold pin (leader) or a lanyard in the role colour */}
-        {e.role === "leader" ? (
-          <mesh geometry={G.badge} material={L.accent} position={[0.09, 1.36, -0.185]} scale={[0.6, 0.4, 1]} />
-        ) : (
-          <>
-            <mesh geometry={G.lanyard} material={L.accent} position={[0, 1.4, -0.12]} rotation={[0.35, 0, Math.PI]} />
-            <mesh geometry={G.badge} material={L.accent} position={[0, 1.24, -0.2]} />
-          </>
-        )}
-        <group ref={reg("lArm")} position={[-0.27, 1.43, 0]}>
-          <mesh geometry={G.arm} material={L.style === 2 ? L.shirt : L.outfit} position={[0, -0.3, 0]} castShadow={shadows} />
-          <mesh geometry={G.hand} material={L.head} position={[0, -0.62, 0]} />
-        </group>
-        <group ref={reg("rArm")} position={[0.27, 1.43, 0]}>
-          <mesh geometry={G.arm} material={L.style === 2 ? L.shirt : L.outfit} position={[0, -0.3, 0]} castShadow={shadows} />
-          <mesh geometry={G.hand} material={L.head} position={[0, -0.62, 0]} />
-        </group>
-        <mesh geometry={G.neck} material={L.head} position={[0, 1.55, 0]} />
-        <mesh geometry={G.head} material={L.head} position={[0, 1.68, 0]} castShadow={shadows} />
-      </group>
-      <Billboard ref={reg("label")} position={[0, 2.05, 0]} visible={false}>
-        <Text font={FONT_SEMIBOLD} fontSize={0.15} color="#fff" outlineWidth={0.008} outlineColor="#000" anchorX="center" anchorY="bottom">
-          {e.name}
-        </Text>
-        <Text font={FONT_REGULAR} position={[0, -0.04, 0]} fontSize={0.085} color={STATUS_COLOR[e.status.tone] === "#3b3b40" ? "#9ca3af" : STATUS_COLOR[e.status.tone]} outlineWidth={0.005} outlineColor="#000" anchorX="center" anchorY="top">
-          {`${e.title} · ${e.status.label}`}
-        </Text>
-      </Billboard>
-      <mesh ref={reg("beacon")} geometry={G.beacon} material={beaconMat} position-y={6} visible={false} />
-    </group>
+    <>
+      {shown.map((k) => {
+        const e = byKey.get(k);
+        if (!e) return null;
+        const tone = STATUS_COLOR[e.status.tone];
+        return (
+          <Billboard
+            key={k}
+            ref={(g) => {
+              if (g) groups.current.set(k, g);
+              else groups.current.delete(k);
+            }}
+          >
+            <Text font={FONT_SEMIBOLD} fontSize={0.17} color="#fff" outlineWidth={0.01} outlineColor="#000" anchorX="center" anchorY="bottom">
+              {e.name}
+            </Text>
+            <Text font={FONT_REGULAR} position={[0, -0.04, 0]} fontSize={0.095} color={e.status.tone === "unknown" ? "#9ca3af" : tone} outlineWidth={0.006} outlineColor="#000" anchorX="center" anchorY="top">
+              {`${e.title} · ${e.status.label}`}
+            </Text>
+          </Billboard>
+        );
+      })}
+    </>
   );
-});
+}
 
 export function Workforce() {
   const roster = useFiber((s) => s.roster);
   const byKey = useFiber((s) => s.rosterByKey);
-  const graphics = useSettings((s) => s.graphics);
   const sims = useRef(new Map<string, Sim>());
+  const meshes = useRef<Partial<Record<PartKey, THREE.InstancedMesh>>>({});
+  const beacon = useRef<THREE.Mesh>(null);
+  const boundsTimer = useRef(0);
+  const setHover = useFiber((s) => s.setHoverPersonId);
 
   // Keep one simulation per person; keep their current spot when data refreshes.
   const list = useMemo(() => {
@@ -262,22 +326,39 @@ export function Workforce() {
         const r = rng(hash(e.key));
         next.set(e.key, {
           key: e.key, x: e.home.x, z: e.home.z, yaw: e.home.yaw, speed: 0, mode: "home", timer: 4 + r() * 30, path: [], pi: 0,
-          returning: false, lingerYaw: 0, rand: r, phase: r() * 10, sit: e.workstationId ? 1 : 0, refs: {},
+          returning: false, lingerYaw: 0, rand: r, phase: r() * 10, sit: e.workstationId ? 1 : 0,
         });
       }
     }
     for (const k of sims.current.keys()) if (!next.has(k)) npcPos.delete(k);
     sims.current = next;
-    return roster.map((e) => ({ e, sim: next.get(e.key)! }));
+    return roster.map((e) => ({ e, sim: next.get(e.key)!, c: colors(e) }));
   }, [roster]);
+  const n = list.length;
+
+  // Per-person colours (outfit, role marker, status ring).
+  useLayoutEffect(() => {
+    const col = new THREE.Color();
+    for (const part of PARTS) {
+      const m = meshes.current[part.k];
+      if (!m) continue;
+      list.forEach(({ c }, i) => {
+        col.set(c[part.k]);
+        for (let s = 0; s < part.per; s++) m.setColorAt(i * part.per + s, col);
+      });
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  }, [list]);
+
+  const charOf = (k: PartKey, id: number) => list[PARTS.find((p) => p.k === k)!.per === 2 ? Math.floor(id / 2) : id];
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = state.clock.elapsedTime;
-    const mode = useWorld.getState().cameraMode;
-    const { hoverPersonId, highlight } = useFiber.getState();
+    const { highlight } = useFiber.getState();
     const hl = highlight && highlight.until > Date.now() ? highlight.key : null;
-    for (const { e, sim } of list) {
+    let hlPos: { x: number; z: number } | null = null;
+    list.forEach(({ e, sim, c }, i) => {
       // ---- behaviour ----
       const live = byKey.get(e.key) ?? e;
       if (sim.mode === "home") {
@@ -312,19 +393,12 @@ export function Workforce() {
             const step = Math.min(d, WALK_SPEED * dt);
             sim.x += (dx / d) * step;
             sim.z += (dz / d) * step;
-            const want = Math.atan2(-dx, -dz);
-            let diff = want - sim.yaw;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            sim.yaw += diff * Math.min(1, dt * 8);
+            sim.yaw = turnTo(sim.yaw, Math.atan2(-dx, -dz), dt * 8);
           }
         }
       } else if (sim.mode === "linger") {
         sim.timer -= dt;
-        let diff = sim.lingerYaw - sim.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        sim.yaw += diff * Math.min(1, dt * 3);
+        sim.yaw = turnTo(sim.yaw, sim.lingerYaw, dt * 3);
         if (sim.timer <= 0) {
           if (startWalk(sim, live.home)) sim.returning = true;
           else {
@@ -334,54 +408,114 @@ export function Workforce() {
           }
         }
       }
-      if (sim.mode === "home") {
-        let diff = live.home.yaw - sim.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        sim.yaw += diff * Math.min(1, dt * 4);
-      }
+      if (sim.mode === "home") sim.yaw = turnTo(sim.yaw, live.home.yaw, dt * 4);
       const moving = sim.mode === "walk";
       sim.speed = THREE.MathUtils.damp(sim.speed, moving ? WALK_SPEED : 0, 8, dt);
-      const wantSit = sim.mode === "home" && !!live.workstationId ? 1 : 0;
-      sim.sit = THREE.MathUtils.damp(sim.sit, wantSit, 6, dt);
+      sim.sit = THREE.MathUtils.damp(sim.sit, sim.mode === "home" && !!live.workstationId ? 1 : 0, 6, dt);
       npcPos.set(e.key, { x: sim.x, z: sim.z, activity: moving ? "walking (ambient)" : sim.sit > 0.5 ? "at their desk (ambient)" : "at their spot (ambient)" });
+      if (hl === e.key) hlPos = { x: sim.x, z: sim.z };
 
       // ---- pose ----
-      const R = sim.refs;
-      if (!R.root) continue;
-      R.root.position.set(sim.x, 0, sim.z);
-      R.root.rotation.y = sim.yaw;
       sim.phase += dt * (sim.speed > 0.1 ? 2.6 + sim.speed * 1.55 : 0);
       const amp = Math.min(1, sim.speed / WALK_SPEED) * 0.5;
-      const s = Math.sin(sim.phase);
-      const breathe = Math.sin(t * 1.7 + sim.phase) * 0.015;
+      const sw = Math.sin(sim.phase);
+      const breathe = Math.sin(t * 1.7 + i) * 0.015;
       const onCall = live.status.tone === "violet" && sim.mode === "home";
-      if (R.body) R.body.position.y = -0.42 * sim.sit + Math.abs(s) * amp * 0.08 + breathe * 0.3;
-      if (R.lLeg) R.lLeg.rotation.x = s * amp + sim.sit * 1.45;
-      if (R.rLeg) R.rLeg.rotation.x = -s * amp + sim.sit * 1.45;
-      if (R.lArm) R.lArm.rotation.x = -s * amp * 0.9 + sim.sit * 0.9 + breathe;
-      if (R.rArm) {
-        R.rArm.rotation.x = s * amp * 0.9 + sim.sit * 0.9 - breathe + (onCall ? 2.3 : 0);
-        R.rArm.rotation.z = onCall ? 0.5 : 0;
-      }
-      // Name tag: close by, hovered or located.
-      const near = mode !== "bird" && Math.hypot(player.x - sim.x, player.z - sim.z) < 5;
-      if (R.label) R.label.visible = near || hoverPersonId === e.key || hl === e.key;
-      if (R.beacon) {
-        R.beacon.visible = hl === e.key;
-        if (hl === e.key) (R.beacon as THREE.Mesh).scale.setScalar(1 + Math.sin(t * 4) * 0.08);
+      writeParts(
+        meshes.current,
+        i,
+        {
+          x: sim.x,
+          z: sim.z,
+          yaw: sim.yaw,
+          bodyY: -0.42 * sim.sit + Math.abs(sw) * amp * 0.08 + breathe * 0.3,
+          lLeg: sw * amp + sim.sit * 1.45,
+          rLeg: -sw * amp + sim.sit * 1.45,
+          lArm: -sw * amp * 0.9 + sim.sit * 0.9 + breathe,
+          rArm: sw * amp * 0.9 + sim.sit * 0.9 - breathe + (onCall ? 2.3 : 0),
+          rArmZ: onCall ? 0.5 : 0,
+        },
+        c.style,
+        e.role,
+      );
+    });
+    boundsTimer.current -= dt;
+    const refreshBounds = boundsTimer.current <= 0;
+    if (refreshBounds) boundsTimer.current = 0.5;
+    for (const part of PARTS) {
+      const m = meshes.current[part.k];
+      if (!m) continue;
+      m.instanceMatrix.needsUpdate = true;
+      // Keep picking bounds current as people move (raycasts test these first).
+      if (part.pick && refreshBounds) m.computeBoundingSphere();
+    }
+    if (beacon.current) {
+      const p = hlPos as { x: number; z: number } | null;
+      beacon.current.visible = !!p;
+      if (p) {
+        beacon.current.position.set(p.x, 6, p.z);
+        beacon.current.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
       }
     }
   });
 
-  if (!roster.length) return null;
+  if (!n) return null;
   return (
-    <>
-      {list.map(({ e, sim }) => (
-        <Character key={e.key} e={e} sim={sim} shadows={graphics !== "performance"} />
+    <group key={n}>
+      {PARTS.map((part) => (
+        <instancedMesh
+          key={part.k}
+          ref={(m) => {
+            if (m) {
+              meshes.current[part.k] = m;
+              m.frustumCulled = false; // instances span the whole warehouse
+            }
+          }}
+          args={[part.geo, part.mat, n * part.per]}
+          onClick={
+            part.pick
+              ? (ev: ThreeEvent<MouseEvent>) => {
+                  ev.stopPropagation();
+                  if (ev.delta > 5 || document.pointerLockElement || ev.instanceId == null) return;
+                  const who = charOf(part.k, ev.instanceId);
+                  if (!who) return;
+                  if (useWorld.getState().cameraMode === "bird") useWorld.getState().openPanel({ type: "person", key: who.e.key });
+                  else walkToPerson(who.e.key);
+                }
+              : undefined
+          }
+          onPointerMove={
+            part.pick
+              ? (ev: ThreeEvent<PointerEvent>) => {
+                  ev.stopPropagation();
+                  if (document.pointerLockElement || ev.instanceId == null) return;
+                  const who = charOf(part.k, ev.instanceId);
+                  if (who && useFiber.getState().hoverPersonId !== who.e.key) setHover(who.e.key);
+                  document.body.style.cursor = "pointer";
+                }
+              : undefined
+          }
+          onPointerOut={
+            part.pick
+              ? () => {
+                  setHover(null);
+                  document.body.style.cursor = "";
+                }
+              : undefined
+          }
+        />
       ))}
-    </>
+      <mesh ref={beacon} geometry={G.beacon} material={beaconMat} visible={false} />
+      <Labels list={list} />
+    </group>
   );
+}
+
+function turnTo(from: number, to: number, k: number) {
+  let diff = to - from;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return from + diff * Math.min(1, k);
 }
 
 export { locatePerson, personTarget };

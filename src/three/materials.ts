@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { noiseTexture } from "./textures";
 
 /**
  * Shared materials. Created once and reused by every room so the GPU sees a
@@ -20,7 +21,7 @@ export const PALETTE = {
 export const materials = {
   floor: new THREE.MeshStandardMaterial({ color: "#3a3531", roughness: 0.4, metalness: 0.15 }) /* warm stone */,
   ground: new THREE.MeshStandardMaterial({ color: "#2f4a2b", roughness: 0.95, metalness: 0 }) /* lawn */,
-  concrete: new THREE.MeshStandardMaterial({ color: "#4d4a45", roughness: 0.5, metalness: 0.1 }) /* polished concrete */,
+  concrete: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.5, metalness: 0.1, map: noiseTexture("#47443f", "#5a564f", 0.45, 14) }) /* polished concrete */,
   roomFloor: new THREE.MeshStandardMaterial({ color: "#5a4230", roughness: 0.6, metalness: 0.02 }) /* oak */,
   solidWall: new THREE.MeshStandardMaterial({ color: "#5c564d", roughness: 0.75, metalness: 0.05 }) /* limestone */,
   exteriorWall: new THREE.MeshStandardMaterial({ color: "#1c1c20", roughness: 0.9, metalness: 0.05 }),

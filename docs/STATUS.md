@@ -45,6 +45,17 @@ Last updated: 14 Dec 2026 (campus + live Fiber Warehouse).
 - **Look:** golden-hour sky, lawn, stone walkway between buildings, hedges, trees; oak desks and
   room floors, limestone walls, warm stone corridor, forest-green warehouse accents.
 
+## Performance pass (14 Dec)
+
+- People, desks and plants are drawn as instanced batches (all 41 people ≈ 13 draws; every
+  desk ≈ 7 draws); screen text on desks and consoles only renders up close.
+- Shadows are drawn once and refreshed only when the view changes (moving things use soft blob
+  shadows); point lights cut from ~14 to 3 (6 on High); sharpness capped at 1.5x; ambient
+  occlusion at half resolution; no MSAA when SMAA is on.
+- Auto quality: if the frame rate stays low, sharpness drops first, then the graphics preset
+  steps down once (with a notice). Rendering pauses when the app is in the background.
+- Measured in the test browser (software GPU): draw calls 427→251 (HQ), 723→368 (map).
+
 ## Working
 
 - **Headquarters (Floor 1)** generated from data: Executive Command Center, AI Content Studio,

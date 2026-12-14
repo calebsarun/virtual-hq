@@ -2,13 +2,15 @@
 
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { Suspense, useCallback, useEffect, useRef } from "react";
+import { PerformanceMonitor } from "@react-three/drei";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { input, installInput } from "@/lib/input";
 import { birdView } from "@/state/player";
 import { useSettings } from "@/state/settings-store";
 import { useWorld } from "@/state/world-store";
 import { openInteractable } from "@/ui/actions";
 import { Avatar } from "./Avatar";
+import { sceneRefs } from "./scene-refs";
 import { Building } from "./Building";
 import { PALETTE } from "./materials";
 import { PlayerController, standPointFor } from "./PlayerController";
@@ -22,8 +24,9 @@ import { Workforce } from "./Workforce";
 import { Workstations } from "./Workstations";
 
 const QUALITY = {
-  high: { dpr: [1, 2] as [number, number], shadows: true, shadowMap: 2048 },
-  balanced: { dpr: [1, 1.5] as [number, number], shadows: true, shadowMap: 1024 },
+  // Sharpness is capped at 1.5x: on Retina screens 2x draws ~1.8x the pixels for little visible gain.
+  high: { dpr: [1, 1.5] as [number, number], shadows: true, shadowMap: 4096 },
+  balanced: { dpr: [1, 1.25] as [number, number], shadows: true, shadowMap: 2048 },
   performance: { dpr: [1, 1] as [number, number], shadows: false, shadowMap: 512 },
 };
 
@@ -83,8 +86,82 @@ function Lights({ shadows, mapSize }: { shadows: boolean; mapSize: number }) {
   );
 }
 
+/** Re-draws the (static) shadow map a few times while the world loads, then never again. */
+function ShadowBaker() {
+  const gl = useThree((st) => st.gl);
+  useEffect(() => {
+    const ids = [100, 1000, 3000, 6000].map((ms) =>
+      setTimeout(() => {
+        gl.shadowMap.needsUpdate = true;
+      }, ms),
+    );
+    // Walls cut away in bird's-eye, so re-draw shadows when the view changes.
+    const unsub = useWorld.subscribe((st, prev) => {
+      if (st.cameraMode !== prev.cameraMode) setTimeout(() => (gl.shadowMap.needsUpdate = true), 50);
+    });
+    return () => {
+      ids.forEach(clearTimeout);
+      unsub();
+    };
+  }, [gl]);
+  return null;
+}
+
+/**
+ * Watches the frame rate. If it stays low, first lowers sharpness, then steps the graphics
+ * preset down once (and says so). Never raises it on its own, so it can't flip-flop.
+ */
+function AutoQuality() {
+  const setDpr = useThree((st) => st.setDpr);
+  const dpr = useThree((st) => st.viewport.dpr);
+  if (typeof localStorage !== "undefined" && localStorage.getItem("vhq.noAutoQuality")) return null;
+  return (
+    <PerformanceMonitor
+      ms={500}
+      iterations={6}
+      bounds={() => [38, 200]}
+      flipflops={2}
+      onDecline={() => {
+        if (dpr > 1.01) {
+          setDpr(1);
+          return;
+        }
+        const s = useSettings.getState();
+        if (s.graphics === "high") s.set("graphics", "balanced");
+        else if (s.graphics === "balanced") s.set("graphics", "performance");
+        else return;
+        useWorld.getState().showToast("Graphics lowered automatically to keep things smooth (Settings to change)");
+      }}
+    />
+  );
+}
+
+/** Stops redrawing while the app is in the background, so it doesn't use battery. */
+function useBackgroundPause() {
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      clearTimeout(t);
+      if (document.hidden || !document.hasFocus()) t = setTimeout(() => setPaused(true), 4000);
+      else setPaused(false);
+    };
+    window.addEventListener("focus", update);
+    window.addEventListener("blur", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("focus", update);
+      window.removeEventListener("blur", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  return paused;
+}
+
 export function Scene() {
   const graphics = useSettings((s) => s.graphics);
+  const paused = useBackgroundPause();
   const q = QUALITY[graphics];
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -160,12 +237,18 @@ export function Scene() {
     <div ref={wrap} className="absolute inset-0" data-testid="world">
       <Canvas
         key={graphics}
-        shadows={q.shadows ? "soft" : false}
+        shadows={q.shadows}
         dpr={q.dpr}
+        frameloop={paused ? "demand" : "always"}
         camera={{ fov: useSettings.getState().fov, near: 0.05, far: 700, position: [0, 6, 10] }}
-        gl={{ antialias: graphics !== "performance", powerPreference: "high-performance" }}
-        onCreated={({ gl }) => {
+        gl={{ antialias: graphics === "performance", powerPreference: "high-performance" }}
+        onCreated={({ gl, scene }) => {
+          sceneRefs.scene = scene;
           gl.toneMappingExposure = 1.25;
+          // Shadows are drawn once (and again when asked), not every frame. People and the
+          // avatar use soft blob shadows instead, so nothing that moves needs a shadow pass.
+          gl.shadowMap.autoUpdate = false;
+          sceneRefs.gl = gl;
         }}
         onPointerMissed={() => useWorld.getState().setHover(null)}
       >
@@ -173,6 +256,8 @@ export function Scene() {
         <fog attach="fog" args={["#8a7a66", 70, 260]} />
         <Sky />
         <Lights shadows={q.shadows} mapSize={q.shadowMap} />
+        <ShadowBaker />
+        <AutoQuality />
         <Suspense fallback={null}>
           {graphics !== "performance" && <StudioEnvironment />}
           <Building />

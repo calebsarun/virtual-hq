@@ -28,12 +28,37 @@ function Wall({ w }: { w: WallSegment }) {
     );
   }
   const mat = w.material === "exterior" ? materials.exteriorWall : materials.solidWall;
+  if (w.material === "exterior" && isCameraSideWall(w)) return <CutawayWall w={w} mat={mat} />;
   return (
     <mesh
       geometry={geometries.box}
       material={mat}
       position={[w.cx, w.height / 2, w.cz]}
       scale={[w.sx, w.height, w.sz]}
+      castShadow
+      receiveShadow
+      userData={{ wall: true }}
+      ref={registerWall}
+    />
+  );
+}
+
+/** South-facing exterior walls stand between the map camera and the rooms. */
+function isCameraSideWall(w: WallSegment) {
+  const b = layout.buildings.find((x) => x.id === w.buildingId);
+  return !!b && w.sx > w.sz && Math.abs(w.cz - b.bounds.maxZ) < 0.6;
+}
+
+/** Drops to a low plinth in bird's-eye so desks behind it stay visible. */
+function CutawayWall({ w, mat }: { w: WallSegment; mat: THREE.Material }) {
+  const bird = useWorld((s) => s.cameraMode === "bird");
+  const h = bird ? 0.6 : w.height;
+  return (
+    <mesh
+      geometry={geometries.box}
+      material={mat}
+      position={[w.cx, h / 2, w.cz]}
+      scale={[w.sx, h, w.sz]}
       castShadow
       receiveShadow
       userData={{ wall: true }}
@@ -175,6 +200,17 @@ function MapLabels() {
       {layout.departments.map((dept) => {
         const c = rectCenter(dept.rect);
         const big = dept.status === "operational" && dept.walls !== false && dept.buildingId === "hq";
+        if (dept.buildingId !== "hq") {
+          // Warehouse zones: name along the zone's top edge, clear of desks and people.
+          if (dept.id === "fiber-pipeline") return null; // the lane signs say it
+          return (
+            <group key={dept.id} position={[c.x, 0.2, dept.rect.minZ + 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
+              <Text font={FONT_SEMIBOLD} fontSize={0.75} letterSpacing={0.1} color="#f5efe2" anchorX="center" anchorY="middle" outlineWidth={0.02} outlineColor="#000" renderOrder={10} material-depthTest={false}>
+                {dept.name.toUpperCase()}
+              </Text>
+            </group>
+          );
+        }
         return (
           <group key={dept.id} position={[c.x, layout.wallHeight + 1.2, c.z + (big ? 4 : 0)]} rotation={[-Math.PI / 2, 0, 0]}>
             <Text font={FONT_SEMIBOLD} fontSize={big ? 1.4 : 0.8} letterSpacing={0.08} color="#f5efe2" anchorX="center" anchorY="middle" maxWidth={(dept.rect.maxX - dept.rect.minX) * 0.9} textAlign="center">
@@ -230,26 +266,17 @@ export function Building() {
       <DepartmentDisplays />
       <MapLabels />
 
-      {/* Warm architectural lighting in the operational rooms and corridor */}
+      {/* Warm architectural lighting: one light per working HQ room (every extra light
+          costs every pixel), corridor fill only on High. The warehouse is daylit. */}
       {graphics !== "performance" &&
         layout.departments
           .filter((d) => d.status === "operational" && d.buildingId === "hq")
           .map((d) => {
             const c = rectCenter(d.rect);
-            return [-0.25, 0.25].map((f) => (
-              <pointLight key={`${d.id}${f}`} position={[c.x + (d.rect.maxX - d.rect.minX) * f, 3.4, c.z]} intensity={45} distance={20} decay={1.5} color="#ffdcae" />
-            ));
+            return <pointLight key={d.id} position={[c.x, 3.4, c.z]} intensity={70} distance={24} decay={1.5} color="#ffdcae" />;
           })}
-      {graphics !== "performance" &&
+      {graphics === "high" &&
         [-24, 0, 24].map((x) => <pointLight key={x} position={[x, 3.3, 0]} intensity={10} distance={16} decay={1.6} color="#ffe2bd" />)}
-      {/* Warehouse high-bay lighting (cool white) */}
-      {graphics !== "performance" &&
-        [
-          [66, -14],
-          [94, -14],
-          [66, 10],
-          [94, 10],
-        ].map(([x, z]) => <pointLight key={`wh${x}${z}`} position={[x, 6.2, z]} intensity={90} distance={30} decay={1.5} color="#eef4ff" />)}
     </group>
   );
 }
