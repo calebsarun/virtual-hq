@@ -4,7 +4,7 @@ import { Billboard, Text } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import type { RosterEntry, RosterStatus } from "@/domain/fiber-roster";
+import { STATUS_COLOR, type RosterEntry, type RosterStatus } from "@/domain/fiber-roster";
 import { findPath, type Vec2 } from "@/domain/world";
 import { useFiber } from "@/state/fiber-store";
 import { navGrid } from "@/state/nav";
@@ -28,14 +28,7 @@ const TROUSERS = ["#1b1b1e", "#2a2620", "#232830", "#3b3530", "#2c2f2a"];
 const SHIRTS = ["#e9e4da", "#d6dde6", "#e6dccb", "#cfd8cf"];
 const HEAD = "#cbbfae"; // one neutral mannequin tone for everyone
 const ROLE_ACCENT = { leader: "#d4b26a", recruiter: "#3f9a6a", rep: "#b08550" } as const;
-export const STATUS_COLOR: Record<RosterStatus["tone"], string> = {
-  green: "#4ade80",
-  amber: "#f5b942",
-  grey: "#6b7280",
-  blue: "#60a5fa",
-  violet: "#b48cff",
-  unknown: "#3b3b40",
-};
+export { STATUS_COLOR };
 
 function hash(s: string) {
   let h = 2166136261;

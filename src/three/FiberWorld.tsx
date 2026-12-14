@@ -3,6 +3,7 @@
 import { Billboard, Text } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { useWorld } from "@/state/world-store";
 import {
   num,
   peopleInStage,
@@ -383,11 +384,13 @@ function Structure() {
 
 export function FiberWorld() {
   const data = useFiberData();
+  // Ceiling fittings read as black bars floating over the floor from above; hide them on the map.
+  const bird = useWorld((s) => s.cameraMode === "bird");
   return (
     <>
       <Pipeline data={data} />
       <SalesBoard data={data} />
-      <Structure />
+      {!bird && <Structure />}
       <FeedBanner />
       {/* Cyan accent strip along the warehouse's inner walls at head height */}
       <mesh

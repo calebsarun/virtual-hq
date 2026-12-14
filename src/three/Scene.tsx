@@ -19,6 +19,7 @@ import { Effects, StudioEnvironment } from "./Effects";
 import { NavMarker } from "./NavMarker";
 import { Props } from "./Props";
 import { Landscape } from "./Landscape";
+import { Celebrations } from "./Celebrations";
 import { FiberWorld } from "./FiberWorld";
 import { Workforce } from "./Workforce";
 import { Workstations } from "./Workstations";
@@ -304,6 +305,7 @@ export function Scene() {
           <Workstations />
           <FiberWorld />
           <Workforce />
+          <Celebrations />
           <Props />
           <Landscape />
         </Suspense>

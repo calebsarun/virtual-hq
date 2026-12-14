@@ -103,3 +103,11 @@ Last updated: 14 Dec 2026 (campus + live Fiber Warehouse).
 - Desktop with keyboard and mouse is the target. Phones can load the 2D panels and bird's-eye
   view, but walking needs a keyboard (touch controls are a later addition).
 - Swiftshader (software WebGL) runs at low frame rates; real GPUs are smooth.
+
+## Live layer (2026-12-14)
+
+- **Live activity** (bottom left): today's sales, calls and new people from the fiber feed's own record dates (Eastern day), plus anything that changes between feed reads while the HQ is open (new sale, first sale, cancelled sale, stage move, new person, new call). Changes we only noticed are stamped "Seen <time>". Click an item to locate the person. Logic: `src/domain/fiber-activity.ts` (tested in `tests/fiber-activity.test.ts`).
+- **Sale celebrations**: when a new sale shows up, the rep's character gets a gold spark burst and a "+1 SALE" / "FIRST SALE!" tag for 30 s, and a toast appears (`src/three/Celebrations.tsx`).
+- **Floor map** (top right): rooms, every real person as a dot in their status colour, and you as an arrow. Frames the building you are in. Click a dot to open the profile, or the floor to walk there. Hide/show is remembered (`src/ui/Minimap.tsx`).
+- Ceiling light fittings are hidden in bird's-eye view (they read as black bars from above).
+- Browser check: `tests/e2e/live.mjs`.

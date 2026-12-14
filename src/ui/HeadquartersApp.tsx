@@ -9,6 +9,8 @@ import { player } from "@/state/player";
 import { useWorld } from "@/state/world-store";
 import { walkToInteract, walkToPerson } from "./actions";
 import { BottomBar } from "./BottomBar";
+import { LiveFeed } from "./LiveFeed";
+import { Minimap } from "./Minimap";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 import { PanelHost } from "./panels/PanelHost";
 import { SideNav } from "./SideNav";
@@ -60,6 +62,8 @@ export function HeadquartersApp() {
       <TopBar />
       <SideNav />
       <BottomBar />
+      <Minimap />
+      <LiveFeed />
       <Toast />
       <PanelHost />
     </main>

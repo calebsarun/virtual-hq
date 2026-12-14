@@ -4,6 +4,8 @@ import { create } from "zustand";
 import type { FiberStatus } from "@/domain/fiber";
 import { buildRoster, type RosterEntry } from "@/domain/fiber-roster";
 import { WORLD } from "@/domain/world";
+import { diffFeeds, mergeActivity, todaysActivity, type ActivityEvent } from "@/domain/fiber-activity";
+import { useWorld } from "./world-store";
 
 const POLL_MS = 60_000;
 
@@ -17,6 +19,13 @@ interface FiberStore {
   locate: (key: string) => void;
   /** Person under the mouse in the pipeline lanes. */
   hoverPersonId: string | null;
+  /** Live activity feed: today's records plus changes seen while open, newest first. */
+  activity: ActivityEvent[];
+  /** People celebrating a sale right now (roster key -> until timestamp). */
+  celebrate: Record<string, number>;
+  /** Unseen activity count (cleared when the feed is opened). */
+  unseen: number;
+  markSeen: () => void;
   refresh: () => Promise<void>;
   setHoverPerson: (id: string | null) => void;
   setHoverPersonId: (id: string | null) => void;
@@ -29,6 +38,10 @@ export const useFiber = create<FiberStore>((set) => ({
   highlight: null,
   locate: (key) => set({ highlight: { key, until: Date.now() + 12_000 } }),
   hoverPersonId: null,
+  activity: [],
+  celebrate: {},
+  unseen: 0,
+  markSeen: () => set({ unseen: 0 }),
   refresh: async () => {
     try {
       const res = await fetch("/api/fiber", { cache: "no-store" });
@@ -38,7 +51,23 @@ export const useFiber = create<FiberStore>((set) => ({
       }
       const result = (await res.json()) as FiberStatus;
       const roster = "data" in result && result.data ? buildRoster(WORLD.layout, result.data) : [];
-      set({ result, roster, rosterByKey: new Map(roster.map((e) => [e.key, e])) });
+      const prev = useFiber.getState().result;
+      const prevData = "data" in prev ? prev.data : undefined;
+      const next = "data" in result ? result.data : undefined;
+      let { activity, celebrate, unseen } = useFiber.getState();
+      if (next) {
+        const now = Date.now();
+        const fresh = prevData ? diffFeeds(prevData, next, now) : todaysActivity(next, now);
+        activity = mergeActivity(activity, fresh);
+        if (prevData && fresh.length) {
+          unseen += fresh.length;
+          celebrate = Object.fromEntries(Object.entries(celebrate).filter(([, t]) => t > now));
+          for (const e of fresh) if ((e.kind === "sale" || e.kind === "first_sale") && e.key) celebrate[e.key] = now + 30_000;
+          const sale = fresh.find((e) => e.kind === "sale" || e.kind === "first_sale");
+          useWorld.getState().showToast(sale ? `🎉 ${sale.text}` : fresh[0].text);
+        }
+      }
+      set({ result, roster, rosterByKey: new Map(roster.map((e) => [e.key, e])), activity, celebrate, unseen });
     } catch {
       set((s) => ({
         result:

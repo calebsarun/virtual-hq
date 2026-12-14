@@ -51,6 +51,15 @@ export interface RosterEntry {
   calls: FiberCall[];
 }
 
+export const STATUS_COLOR: Record<RosterStatus["tone"], string> = {
+  green: "#4ade80",
+  amber: "#f5b942",
+  grey: "#6b7280",
+  blue: "#60a5fa",
+  violet: "#b48cff",
+  unknown: "#3b3b40",
+};
+
 export const STAGE_LABEL: Record<string, string> = {
   ...Object.fromEntries(FIBER_STAGES.map((s) => [s.key, s.label])),
   inactive: "Inactive",
