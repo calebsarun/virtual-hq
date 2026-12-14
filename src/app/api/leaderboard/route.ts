@@ -68,9 +68,6 @@ export async function POST(req: NextRequest) {
     console.error(`[leaderboard] not posted: ${b.error}`);
     return NextResponse.json({ ok: false, error: b.error }, { status: 502, ...noStore });
   }
-  if (typeof b.lb.feedTodayDeals === "number" && b.lb.feedTodayDeals !== b.lb.total) {
-    console.warn(`[leaderboard] count check: rows add up to ${b.lb.total}, feed summary says ${b.lb.feedTodayDeals}`);
-  }
   const res = await fetch(hook, {
     method: "POST",
     headers: { "content-type": "application/json" },
