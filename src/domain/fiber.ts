@@ -117,6 +117,12 @@ export interface FiberCall {
   track?: string;
   host?: string | null;
   recruit?: string | null;
+  recruit_id?: string | number | null;
+}
+
+export interface FiberLeader {
+  id: string | number;
+  name: string;
 }
 
 export interface FiberData {
@@ -128,6 +134,7 @@ export interface FiberData {
   sales: FiberSale[];
   payouts: FiberPayouts;
   calls: FiberCall[];
+  leaders: FiberLeader[];
 }
 
 export type FiberStatus =
@@ -155,6 +162,7 @@ export function trimFeed(raw: unknown): FiberData {
     sales: arr<FiberSale>(r.sales).slice(0, 200),
     payouts: (r.payouts ?? {}) as FiberPayouts,
     calls: arr<FiberCall>(r.calls),
+    leaders: arr<FiberLeader>(r.leaders).filter((l) => l && l.id != null && l.name),
   };
 }
 

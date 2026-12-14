@@ -2,6 +2,9 @@
 
 import { WORLD, approachPoint, findWorkstation, sideNormal } from "@/domain/world";
 import { useWorld } from "@/state/world-store";
+import { isPersonTarget, npcPos, personKeyOf, personTarget } from "@/state/workforce";
+import { birdView } from "@/state/player";
+import { useFiber } from "@/state/fiber-store";
 
 /** Converts a floor direction into the yaw that faces it (0 = north). */
 export function yawFacing(dx: number, dz: number) {
@@ -14,6 +17,13 @@ export function releasePointer() {
 
 /** Opens the right interface for a workstation, console or command console. */
 export function openInteractable(id: string) {
+  if (isPersonTarget(id)) {
+    releasePointer();
+    const s = useWorld.getState();
+    s.bumpInteract();
+    s.openPanel({ type: "person", key: personKeyOf(id) });
+    return;
+  }
   const found = findWorkstation(WORLD.layout, id);
   if (!found) return;
   const s = useWorld.getState();
@@ -64,4 +74,34 @@ export function travelToSpawn() {
   const s = useWorld.getState();
   s.closePanel();
   s.navigateTo(spawn.x, spawn.z, { yaw: spawn.yaw });
+}
+
+/** Walks up to a person's character (wherever their ambient movement has them) and opens their profile. */
+export function walkToPerson(key: string) {
+  const p = npcPos.get(key) ?? useFiber.getState().rosterByKey.get(key)?.home;
+  if (!p) return;
+  const s = useWorld.getState();
+  if (s.targetId === personTarget(key)) {
+    openInteractable(personTarget(key));
+    return;
+  }
+  s.closePanel();
+  if (s.cameraMode === "bird") s.setCameraMode("third");
+  // Stand a little in front of them (towards the main aisle), facing them.
+  const dz = p.z < -3 ? 1.3 : -1.3;
+  s.navigateTo(p.x, p.z + dz, { yaw: yawFacing(0, -dz), interactId: personTarget(key) });
+}
+
+/** "Locate": flies the map camera to the person's character and marks it with a beacon. */
+export function locatePerson(key: string) {
+  const p = npcPos.get(key) ?? useFiber.getState().rosterByKey.get(key)?.home;
+  if (!p) return;
+  releasePointer();
+  const s = useWorld.getState();
+  s.closePanel();
+  s.setCameraMode("bird"); // (centres on the building first; we then move to the person)
+  birdView.x = p.x;
+  birdView.z = p.z;
+  birdView.height = 24;
+  useFiber.getState().locate(key);
 }

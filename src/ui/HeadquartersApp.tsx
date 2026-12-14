@@ -3,9 +3,10 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { startFiberPolling, useFiber } from "@/state/fiber-store";
+import { npcPos } from "@/state/workforce";
 import { player } from "@/state/player";
 import { useWorld } from "@/state/world-store";
-import { walkToInteract } from "./actions";
+import { walkToInteract, walkToPerson } from "./actions";
 import { BottomBar } from "./BottomBar";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 import { PanelHost } from "./panels/PanelHost";
@@ -47,7 +48,7 @@ export function HeadquartersApp() {
 
   // Read-only debug handle used by the automated browser tests.
   useEffect(() => {
-    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld, walkToInteract, fiber: useFiber };
+    (window as unknown as { __VHQ__: unknown }).__VHQ__ = { player, world: useWorld, walkToInteract, walkToPerson, fiber: useFiber, npcCount: () => npcPos.size };
     startFiberPolling();
   }, []);
 

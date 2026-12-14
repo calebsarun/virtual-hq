@@ -152,6 +152,7 @@ await page.keyboard.press("2");
 await page.keyboard.press("j");
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${shots}/06-directory.png` });
+await page.getByRole("button", { name: "Places" }).click();
 await page.getByRole("button", { name: "Scriptwriter" }).click();
 await page.waitForTimeout(1000);
 const walking = await P();
@@ -199,6 +200,46 @@ await page.evaluate(() => window.__VHQ__.world.getState().openPanel({ type: "fib
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${shots}/16-fiber-stage-panel.png` });
 await page.keyboard.press("Escape");
+
+// Real people as characters (digital twin of the roster).
+if (fiber.status === "connected") {
+  const d = fiber.data;
+  const ids = new Set([...d.people.map((p) => String(p.id)), ...d.leaders.map((l) => String(l.id))]);
+  const tw = await page.evaluate(() => {
+    const st = window.__VHQ__.fiber.getState();
+    return { n: st.roster.length, keys: st.roster.map((e) => e.key), names: Object.fromEntries(st.roster.map((e) => [e.key, e.name])), mgr: st.roster.filter((e) => e.managerKey).map((e) => [e.sourceId, e.managerKey]), drawn: window.__VHQ__.npcCount() };
+  });
+  check("every person in the data has exactly one character", tw.n === ids.size && new Set(tw.keys).size === tw.n && tw.drawn === tw.n, `roster ${tw.n}, drawn ${tw.drawn}, source ${ids.size}`);
+  const namesOk = d.people.every((p) => tw.names[`fiber:${p.id}`] === p.name) && d.leaders.every((l) => tw.names[`fiber:${l.id}`] === l.name);
+  check("names match the source data", namesOk);
+  const mgrOk = tw.mgr.every(([id, mk]) => {
+    const p = d.people.find((x) => String(x.id) === id);
+    return p && `fiber:${p.upline_id}` === mk;
+  });
+  check("reporting lines match the source's upline links", mgrOk, `${tw.mgr.length} links`);
+
+  // Directory → search → Locate.
+  const target = d.people.find((p) => p.stage === "applied") ?? d.people[0];
+  await page.keyboard.press("j");
+  await page.getByTestId("people-search").fill(target.name);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${shots}/17-people-directory.png` });
+  await page.getByRole("button", { name: `Locate ${target.name}` }).first().click();
+  await page.waitForTimeout(1500);
+  const loc = await page.evaluate(() => ({ mode: window.__VHQ__.world.getState().cameraMode, hl: window.__VHQ__.fiber.getState().highlight?.key }));
+  check("Locate flies to the person and highlights them", loc.mode === "bird" && loc.hl === `fiber:${target.id}`, JSON.stringify(loc));
+  await page.screenshot({ path: `${shots}/18-locate.png` });
+
+  // Walk up to them: the profile opens on arrival.
+  await page.evaluate((k) => window.__VHQ__.walkToPerson(k), `fiber:${target.id}`);
+  await page.waitForFunction(() => window.__VHQ__.world.getState().panel?.type === "person", null, { timeout: 90000 }).catch(() => {});
+  s = await S();
+  check("walking up to a person opens their profile", s.panel?.type === "person" && s.panel.key === `fiber:${target.id}`, JSON.stringify(s.panel));
+  const prof = await page.getByTestId("person-name").innerText().catch(() => "");
+  check("profile shows their real name", prof === target.name, prof);
+  await page.screenshot({ path: `${shots}/19-person-profile.png` });
+  await page.keyboard.press("Escape");
+}
 
 // Settings panel and graphics quality.
 await page.getByRole("button", { name: "Settings" }).first().click();

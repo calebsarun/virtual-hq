@@ -20,6 +20,31 @@ Last updated: 14 Dec 2026 (campus + live Fiber Warehouse).
   The cookie is an HMAC, not the passcode; changing the passcode signs everyone out. Wrong tries
   are throttled.
 
+## Real people in the world (14 Dec, master spec)
+
+- **One character per real person** in the fiber dashboard (leaders, recruiters, reps, applicants):
+  `src/domain/fiber-roster.ts` builds a roster keyed by the source record id (`fiber:<id>`), so a
+  person is never duplicated and keeps their character across refreshes. Names, role, track,
+  stage, reporting line (`upline_id`) and status come only from the feed; missing fields show
+  "Unknown".
+- **Workspaces:** leaders at desks in the glass Leadership Office, recruiters at desks ranked by
+  team deals this month, everyone else standing in the lane for their stage; inactive and not-a-fit
+  people on the Bench, so the whole roster is accounted for.
+- **Status ring** under each character = the dashboard's status (green active, amber needs
+  follow-up, grey inactive, blue new, violet on a booked call, dark unknown). Profiles show
+  "Live" or "Last synced" with the time.
+- **Ambient movement** (idling, stretching legs, visiting their manager, managers visiting their
+  team) is life-like only and is labelled "Ambient … (not tracked)" in every profile. Inactive,
+  unknown and on-call people do not wander.
+- **Characters** are neutral mannequin avatars (no likeness), varied by outfit; role marker: gold
+  pin (leader), green lanyard (recruiter), oak lanyard (rep).
+- **People directory** (J): search by name, role, stage, workspace or manager; filter people / AI
+  agents; Locate (map camera flies there and a beacon marks them), Go (walks up, profile opens).
+  Walk up to anyone and press E for their profile.
+- **AI agents:** none are running yet, so none are drawn; the directory says so.
+- **Look:** golden-hour sky, lawn, stone walkway between buildings, hedges, trees; oak desks and
+  room floors, limestone walls, warm stone corridor, forest-green warehouse accents.
+
 ## Working
 
 - **Headquarters (Floor 1)** generated from data: Executive Command Center, AI Content Studio,

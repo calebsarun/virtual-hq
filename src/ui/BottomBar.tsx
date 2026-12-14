@@ -2,6 +2,8 @@
 
 import { WORLD, findWorkstation } from "@/domain/world";
 import { CAMERA_MODES, useWorld } from "@/state/world-store";
+import { useFiber } from "@/state/fiber-store";
+import { isPersonTarget, personKeyOf } from "@/state/workforce";
 import { openInteractable, releasePointer } from "./actions";
 
 function actionLabel(kind: string) {
@@ -13,7 +15,23 @@ function actionLabel(kind: string) {
 function InteractionPrompt() {
   const targetId = useWorld((s) => s.targetId);
   const panel = useWorld((s) => s.panel);
+  const person = useFiber((st) => (isPersonTarget(targetId) ? st.rosterByKey.get(personKeyOf(targetId)) : undefined));
   if (!targetId || panel) return null;
+  if (person)
+    return (
+      <button
+        type="button"
+        onClick={() => openInteractable(targetId)}
+        className="pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-2.5 text-left glass hover:border-gold/40"
+        data-testid="interaction-prompt"
+      >
+        <span className="kbd">E</span>
+        <span>
+          <span className="block text-sm font-medium">{person.name}</span>
+          <span className="block text-xs text-white/50">View profile · {person.title}</span>
+        </span>
+      </button>
+    );
   const found = findWorkstation(WORLD.layout, targetId);
   if (!found) return null;
   return (
