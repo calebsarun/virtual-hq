@@ -6,7 +6,32 @@ import { useWorld } from "@/state/world-store";
 import { travelToDepartment, travelToWorkstation } from "../actions";
 import { Badge, Button, Drawer, NotYet, Row, Section } from "./PanelHost";
 
-type Health = { status: string; services: Record<string, string> };
+type Health = {
+  status: string;
+  services: {
+    web: string;
+    database: string;
+    ai: string;
+    integrations?: {
+      fiber?: string;
+      fiberDetail?: { lastSuccessAt: string | null };
+      leaderboard?: { chatLink: string; lastRun: { at: string; outcome: string } | null; lastPostedAt: string | null };
+    };
+  };
+};
+
+const ago = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  return s < 90 ? `${s}s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+};
+
+function StateBadge({ v }: { v: string | undefined }) {
+  if (v === "ok" || v === "connected") return <Badge tone="green">{v === "ok" ? "Online" : "Connected"}</Badge>;
+  if (v === "configured") return <Badge tone="green">Configured</Badge>;
+  if (v === "error") return <Badge tone="red">Failing</Badge>;
+  return <Badge tone="muted">Not connected</Badge>;
+}
 
 const SERVICE_LABEL: Record<string, string> = {
   web: "Web server",
@@ -39,10 +64,28 @@ export function CommandCenterPanel() {
       <Section title="System status">
         {failed && <p className="text-red-300">Could not reach the server.</p>}
         {!health && !failed && <p className="text-white/45">Checking…</p>}
-        {health &&
-          Object.entries(health.services).map(([k, v]) => (
-            <Row key={k} k={SERVICE_LABEL[k] ?? k} v={v === "ok" || v === "configured" ? <Badge tone="green">{v === "ok" ? "Online" : "Configured"}</Badge> : <Badge tone="muted">Not connected</Badge>} />
-          ))}
+        {health && (
+          <>
+            {(["web", "database", "ai"] as const).map((k) => (
+              <Row key={k} k={SERVICE_LABEL[k]} v={<StateBadge v={health.services[k]} />} />
+            ))}
+            <Row
+              k={`Fiber dashboard feed${health.services.integrations?.fiberDetail?.lastSuccessAt ? ` · ${ago(health.services.integrations.fiberDetail.lastSuccessAt)}` : ""}`}
+              v={<StateBadge v={health.services.integrations?.fiber} />}
+            />
+            <Row
+              k="Daily Discord leaderboard"
+              v={(() => {
+                const lb = health.services.integrations?.leaderboard;
+                if (!lb) return <Badge tone="muted">Unknown</Badge>;
+                if (lb.chatLink !== "set") return <Badge tone="muted">Discord not linked</Badge>;
+                if (lb.lastRun?.outcome === "failed" || lb.lastRun?.outcome === "blocked") return <Badge tone="red">Last run failed</Badge>;
+                if (lb.lastPostedAt) return <Badge tone="green">Posted {ago(lb.lastPostedAt)}</Badge>;
+                return <Badge tone="muted">Waiting for 9 PM</Badge>;
+              })()}
+            />
+          </>
+        )}
       </Section>
 
       <Section title={`Departments (${depts.length})`}>

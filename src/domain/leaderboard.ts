@@ -46,6 +46,10 @@ export interface Leaderboard {
   checkIn: LeaderboardRow[];
   /** The feed's own count for today, for cross-checking. */
   feedTodayDeals?: number;
+  /** Problems found while checking the numbers; the board is not posted while this is non-empty. */
+  problems: string[];
+  /** Things worth a look that don't stop the post (e.g. two people with the same name). */
+  warnings: string[];
   week?: number;
   month?: number;
 }
@@ -71,27 +75,56 @@ export function buildLeaderboard(data: FiberData, date: string, teamStages: stri
     if (day >= monday) week++;
     if (day >= monthStart) month++;
   }
-  const counts = new Map<string, number>();
+  // Identity: a sale belongs to its rep_id when the feed gives one (names can repeat or be
+  // spelled differently on a sale), otherwise to the trimmed name. Team members are keyed the
+  // same way, so a person who sold today is never listed twice.
+  const stages = new Set(teamStages);
+  const byId = new Map<string, FiberData["people"][number]>();
+  for (const p of data.people) if (p.id !== undefined && p.id !== null) byId.set(String(p.id), p);
+  const keyOf = (id: unknown, name: string) => (id !== undefined && id !== null && byId.has(String(id)) ? `id:${id}` : `name:${name.trim().toLowerCase()}`);
+  const counts = new Map<string, { name: string; sales: number }>();
+  const nameKeys = new Map<string, string>();
+  for (const p of data.people) {
+    if (!p.name) continue;
+    nameKeys.set(p.name.trim().toLowerCase(), keyOf(p.id, p.name));
+  }
   for (const s of data.sales) {
     if (!s.rep || typeof s.date !== "string" || s.date.slice(0, 10) !== date || !isDeal(s)) continue;
-    const name = s.rep.trim();
-    counts.set(name, (counts.get(name) ?? 0) + 1);
+    let key = keyOf(s.rep_id, s.rep);
+    // A sale without a usable rep_id still lands on the roster entry with the same name.
+    if (key.startsWith("name:")) key = nameKeys.get(s.rep.trim().toLowerCase()) ?? key;
+    const person = key.startsWith("id:") ? byId.get(key.slice(3)) : undefined;
+    const cur = counts.get(key) ?? { name: (person?.name ?? s.rep).trim(), sales: 0 };
+    cur.sales++;
+    counts.set(key, cur);
   }
-  const stages = new Set(teamStages);
   for (const p of data.people) {
     if (!p.name || !stages.has(String(p.stage))) continue;
-    const name = p.name.trim();
-    if (!counts.has(name)) counts.set(name, 0);
+    const key = keyOf(p.id, p.name);
+    if (!counts.has(key)) counts.set(key, { name: p.name.trim(), sales: 0 });
   }
-  const rows = [...counts.entries()].map(([name, sales]) => ({ name, sales })).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
+  const rows = [...counts.values()].map(({ name, sales }) => ({ name, sales })).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
   const sum = data.summary?.sales;
+  const todayDeals = data.sales.filter((s) => s.rep && typeof s.date === "string" && s.date.slice(0, 10) === date && isDeal(s)).length;
   // The feed lists at most 200 sales, newest first; if the oldest one is still inside the
   // month we can't be sure the month total is complete, so leave it out.
   const oldest = data.sales.reduce<string | null>((m, s) => (typeof s.date === "string" && (!m || s.date < m) ? s.date.slice(0, 10) : m), null);
   const capped = data.sales.length >= 200 && oldest !== null;
+  const total = rows.reduce((t, r) => t + r.sales, 0);
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  if (total !== todayDeals) problems.push(`Rows add up to ${total} but the feed has ${todayDeals} sales on ${date}`);
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const n = r.name.toLowerCase();
+    if (seen.has(n)) warnings.push(`Two different people are named "${r.name}"`);
+    seen.add(n);
+  }
   return {
     date,
-    total: rows.reduce((t, r) => t + r.sales, 0),
+    total,
+    problems,
+    warnings,
     rows,
     checkIn: rows.filter((r) => r.sales <= 1).sort((a, b) => a.sales - b.sales || a.name.localeCompare(b.name)),
     feedTodayDeals: sum?.today?.deals,

@@ -53,12 +53,13 @@ export function Row({ k, v }: { k: ReactNode; v: ReactNode }) {
   );
 }
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "gold" | "green" | "muted" }) {
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "gold" | "green" | "muted" | "red" }) {
   const cls = {
     neutral: "border-white/15 text-white/75",
     gold: "border-gold/40 text-gold",
     green: "border-emerald-400/40 text-emerald-300",
     muted: "border-white/10 text-white/45",
+    red: "border-red-400/40 text-red-300",
   }[tone];
   return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${cls}`}>{children}</span>;
 }
