@@ -53,3 +53,9 @@ export function fiberHealth() {
   if (lastError) return "error";
   return cache ? "connected" : "configured";
 }
+
+/** Health detail without any business data: state, when the feed last answered, and its age. */
+export function fiberHealthDetail() {
+  const at = cache ? new Date(cache.at).toISOString() : null;
+  return { state: fiberHealth(), lastSuccessAt: at, ageSeconds: cache ? Math.round((Date.now() - cache.at) / 1000) : null, lastError };
+}

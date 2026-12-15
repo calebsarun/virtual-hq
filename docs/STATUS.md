@@ -1,8 +1,30 @@
 # Implementation status
 
-Last updated: 14 Dec 2026 (campus + live Fiber Warehouse).
+Last updated: 15 Dec 2026 (reliability + security pass).
 
-## Live business data (new)
+## Reliability and security pass (15 Dec)
+
+- **Leaderboard identity:** sales are matched to people by `rep_id` (falls back to name), so a
+  rep whose name is spelled differently on a sale is no longer listed twice. Before posting, the
+  rows must add up to the feed's sales for the day or nothing is posted (`problems`); two people
+  with the same name are kept apart and logged (`warnings`).
+- **Leaderboard delivery:** one post at a time (overlapping calls can't double-post); Discord is
+  called with `?wait=true` so success means Discord stored the message (its id is logged); one
+  retry on rate limit / 5xx / network error, none on a rejected link. `src/server/chat.ts`.
+- **Cron script** retries only what a retry can fix; "webhook not set", "wrong token", "numbers
+  don't add up" and "link rejected" fail at once with the reason in the cron log.
+- **/api/health** reports each layer separately: web, fiber feed (last success + age + error),
+  leaderboard (link/token set, last run outcome, last post time). `ok:false` / `degraded` when a
+  configured integration is failing. No names, numbers or secrets.
+- **Command Center** now shows the fiber feed and the Discord leaderboard rows correctly (the
+  integrations row used to say "Not connected" even when the feed was connected).
+- **Security headers** on every response (no framing by other sites, nosniff, HSTS, referrer
+  policy, permissions policy; `X-Powered-By` removed). Login throttle has a server-wide cap too,
+  since the per-address limit can be dodged with a fake `X-Forwarded-For`.
+- Tests: `tests/leaderboard-route.test.ts` drives the real route (token, 9 PM gate, duplicate
+  skip, missing link, rate-limit retry, rejected link, preview, health).
+
+## Live business data
 
 - **Campus with two buildings:** the HQ and the **Fiber Warehouse** to its east (entrance on the
   HQ's east wall, warehouse entrance on its west wall). Walk, click-to-move or use the directory.

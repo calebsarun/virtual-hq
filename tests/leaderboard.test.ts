@@ -73,3 +73,45 @@ describe("leaderboard", () => {
     expect(webhookBody("https://hooks.slack.com/services/x", "hi")).toEqual({ text: "hi" });
   });
 });
+
+describe("leaderboard identity and checks", () => {
+  it("counts a sale by rep_id even when the name on the sale differs", () => {
+    const d = base(
+      [
+        { id: 1, date: "2026-12-13", rep: "Lamin J.", rep_id: 1, n: 1 },
+        { id: 2, date: "2026-12-13", rep: "lamin ", n: 1 },
+      ],
+      [
+        { id: 1, name: "Lamin", role: "rep", stage: "maintain", activity: "active" },
+        { id: 2, name: "Ari", role: "rep", stage: "train", activity: "active" },
+      ],
+    );
+    const lb = buildLeaderboard(d, "2026-12-13");
+    expect(lb.rows).toEqual([
+      { name: "Lamin", sales: 2 },
+      { name: "Ari", sales: 0 },
+    ]);
+    expect(lb.problems).toEqual([]);
+  });
+
+  it("keeps two different people with the same name apart and warns", () => {
+    const d = base(
+      [{ id: 1, date: "2026-12-13", rep: "Sam", rep_id: 2, n: 1 }],
+      [
+        { id: 1, name: "Sam", role: "rep", stage: "maintain", activity: "active" },
+        { id: 2, name: "Sam", role: "rep", stage: "train", activity: "active" },
+      ],
+    );
+    const lb = buildLeaderboard(d, "2026-12-13");
+    expect(lb.rows.map((r) => r.sales).sort()).toEqual([0, 1]);
+    expect(lb.total).toBe(1);
+    expect(lb.warnings.length).toBe(1);
+    expect(lb.problems).toEqual([]);
+  });
+
+  it("lists someone who sold today but is not in a team stage", () => {
+    const lb = buildLeaderboard(base([{ id: 1, date: "2026-12-13", rep: "Newbie", n: 1 }], []), "2026-12-13");
+    expect(lb.rows).toEqual([{ name: "Newbie", sales: 1 }]);
+    expect(lb.problems).toEqual([]);
+  });
+});
