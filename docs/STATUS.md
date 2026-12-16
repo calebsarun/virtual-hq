@@ -1,6 +1,15 @@
 # Implementation status
 
-Last updated: 14 Dec 2026 (campus + live Fiber Warehouse).
+Last updated: 16 Dec 2026 (Cinematic Studio).
+
+## Cinematic Studio (new, 16 Dec)
+
+A professional video production environment at `/studio`, linked from the Content Studio room:
+Reference Vault, Prompt Vault (style package #1 "Red Type Desk Edit" + 10 templates), multitrack
+editor with live preview on proxies, AI Director (Claude, approve / reject proposals), rules-based
+auto-assemble, production queue, 8-agent team, export center with real FFmpeg renders and QC, and
+DaVinci Resolve handoff. Full details: [CINEMATIC_STUDIO.md](CINEMATIC_STUDIO.md).
+Needs `ANTHROPIC_API_KEY` for AI and a persistent disk (`STUDIO_DATA_DIR`) on Render to keep media.
 
 ## Live business data (new)
 
