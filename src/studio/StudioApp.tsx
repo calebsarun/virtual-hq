@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanButton, PlanPanel } from "./Plan";
 import { useEffect, useState } from "react";
 import { patch, post } from "./api";
 import { decideVersion, Director } from "./Director";
@@ -325,12 +326,13 @@ export function StudioApp() {
           ))}
         </nav>
         <div style={{ flex: 1 }} />
+        <PlanButton />
         {!persistent && (
-          <span title="Media and projects are stored on the server's temporary disk and are wiped when the app redeploys. Add a persistent disk and set STUDIO_DATA_DIR to keep them.">
+          <span style={{ cursor: "pointer" }} onClick={() => useStudio.setState({ planOpen: true })} title="Media and projects are on a temporary disk and are wiped when the app updates or restarts. Click to see how to keep them.">
             <Badge tone="warn">Temporary storage</Badge>
           </span>
         )}
-        <span title={state?.health.ai.status === "connected" ? `AI connected (${state.health.ai.model})` : state?.health.ai.fix}>
+        <span style={{ cursor: "pointer" }} onClick={() => useStudio.setState({ planOpen: true })} title={state?.health.ai.status === "connected" ? `AI connected (${state.health.ai.model})` : "AI is locked. Click to see what it unlocks."}>
           <Badge tone={state?.health.ai.status === "connected" ? "ok" : "warn"}>{state?.health.ai.status === "connected" ? "AI on" : "AI off"}</Badge>
         </span>
         <SaveIndicator />
@@ -347,6 +349,7 @@ export function StudioApp() {
         {tab === "export" && <ExportCenter />}
         {tab === "team" && <Team />}
       </main>
+      <PlanPanel />
       {toast && (
         <div className={`st-toast ${toast.tone === "error" ? "is-error" : ""}`} onClick={() => useStudio.setState({ toast: null })} data-testid="toast">
           {toast.text}

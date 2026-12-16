@@ -1,5 +1,6 @@
 "use client";
 
+import { LockedNote } from "./Plan";
 import { useEffect, useRef, useState } from "react";
 import { get, post, type DirectorMessage } from "./api";
 import { useStudio } from "./store";
@@ -97,7 +98,7 @@ export function Director() {
         {!messages.length && (
           <div style={{ color: "var(--tx3)", lineHeight: 1.6 }}>
             Ask for an edit in plain words. The director reads this project&apos;s footage reports, references, style and timeline, then makes real edits on a copy. You preview the copy and approve it before it replaces your timeline.
-            {!aiOk && <div style={{ marginTop: 8, color: "var(--warn)" }}>{state?.health.ai.fix}</div>}
+            {!aiOk && <LockedNote what="The Creative Director" />}
           </div>
         )}
         {messages.map((m) => (

@@ -59,6 +59,7 @@ interface S {
   focusAsset: string | null; // asset to open in a vault screen
   focusStyle: string | null; // style to open in the Prompt Vault
   toast: { text: string; tone: "info" | "error" } | null;
+  planOpen: boolean; // the "Free plan: what paying unlocks" panel
   // actions
   loadState: () => Promise<void>;
   loadAssets: () => Promise<void>;
@@ -112,6 +113,7 @@ export const useStudio = create<S>((set, get_) => ({
   focusAsset: null,
   focusStyle: null,
   toast: null,
+  planOpen: false,
 
   set: (p) => set(p),
 
