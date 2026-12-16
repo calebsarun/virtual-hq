@@ -1,5 +1,6 @@
 "use client";
 
+import { LockedNote } from "./Plan";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Analysis, FootageClipReport, ReferenceAnalysis } from "@/domain/studio/types";
 import { get, patch, post, put, type AssetDetail, type AssetV } from "./api";
@@ -501,7 +502,7 @@ export function AssetDetailPane({ id, onClose }: { id: string; onClose?: () => v
                   ) : (
                     <>
                       <input className="st-input" style={{ flex: 1, minWidth: 180 }} placeholder={latest ? "Optional: what to look at again (e.g. focus on the transitions)" : "Optional: anything to focus on"} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
-                      <Btn kind="primary" disabled={!aiOk} onClick={() => void act("analyze", { instruction })} title={aiOk ? "" : state?.health.ai.fix} data-testid="analyze">
+                      <Btn kind="primary" disabled={!aiOk} onClick={() => void act("analyze", { instruction })} title={aiOk ? "" : "Locked: needs the Claude AI upgrade"} data-testid="analyze">
                         {latest ? "Re-analyse" : "Analyse"}
                       </Btn>
                       {kind === "reference" && latest && (
@@ -515,7 +516,7 @@ export function AssetDetailPane({ id, onClose }: { id: string; onClose?: () => v
                     </>
                   )}
                 </div>
-                {!aiOk && <div style={{ color: "var(--warn)", fontSize: 11 }}>AI analysis is off: {state?.health.ai.fix}. Measurements (shots, pacing, colour, loudness) still run.</div>}
+                {!aiOk && <LockedNote what="AI analysis (measurements of shots, pacing, colour and loudness still run)" />}
               </div>
             )}
             {tab === "analysis" && (latest ? <><AiInputsNote an={latest} /><AnalysisView an={latest} frames={d.metrics?.frames} framesBase={d.framesBase} kind={kind} /></> : <Empty title="No AI analysis yet">{a.status === "ready" ? "Press Analyse. Measurements are already in the Measured tab." : "It runs after the file is processed."}</Empty>)}
