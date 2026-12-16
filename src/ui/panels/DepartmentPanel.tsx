@@ -5,6 +5,7 @@ import { CONTENT_PIPELINE, RECRUITING_PIPELINE } from "@/domain/pipelines";
 import { useWorld } from "@/state/world-store";
 import { travelToDepartment, travelToWorkstation } from "../actions";
 import { Badge, Button, Drawer, NotYet, Row, Section } from "./PanelHost";
+import { StudioTeamSection, useStudioTeam } from "./StudioTeam";
 
 const PIPELINES: Record<string, readonly string[]> = {
   "content-studio": CONTENT_PIPELINE,
@@ -18,6 +19,7 @@ export function DepartmentPanel({ id }: { id: string }) {
   const business = WORLD.layout.businesses.find((b) => b.id === dept.businessId);
   const desks = dept.workstations.filter((w) => w.kind !== "department-console");
   const pipeline = PIPELINES[dept.id];
+  const isStudio = dept.id === "content-studio";
 
   return (
     <Drawer eyebrow="DEPARTMENT" title={dept.name} wide>
@@ -26,10 +28,12 @@ export function DepartmentPanel({ id }: { id: string }) {
         <Row k="Status" v={dept.status === "operational" ? <Badge tone="green">Operational space</Badge> : <Badge tone="muted">Planned</Badge>} />
         <Row k="Business" v={business?.name ?? "—"} />
         <Row k="Workstations" v={desks.length} />
-        <Row k="AI agents assigned" v={0} />
+        <Row k="AI agents assigned" v={isStudio ? <StudioAgentCount /> : 0} />
       </Section>
 
-      {pipeline && (
+      {isStudio && <StudioTeamSection />}
+
+      {pipeline && !isStudio && (
         <Section title="Workflow stages">
           <ol className="grid grid-cols-2 gap-1.5">
             {pipeline.map((s, i) => (
@@ -62,10 +66,20 @@ export function DepartmentPanel({ id }: { id: string }) {
       </Section>
 
       <div className="flex flex-wrap gap-2">
-        <Button primary onClick={() => travelToDepartment(dept.id)}>
+        {isStudio && (
+          <Button primary onClick={() => window.open("/studio", "_self")}>
+            Open Cinematic Studio
+          </Button>
+        )}
+        <Button primary={!isStudio} onClick={() => travelToDepartment(dept.id)}>
           Walk to entrance
         </Button>
       </div>
     </Drawer>
   );
+}
+
+function StudioAgentCount() {
+  const team = useStudioTeam();
+  return <>{team ? team.agents.length : "…"}</>;
 }
